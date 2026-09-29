@@ -1,3 +1,4 @@
+import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as cdk from "aws-cdk-lib";
 
 export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
@@ -19,3 +20,24 @@ export const USER_POOL_CLIENT_ID = 'UserPoolClient';
 export const USER_POOL_CLIENT_ID_TOKEN_VALIDITY = cdk.Duration.hours(1);
 export const USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY = cdk.Duration.hours(1);
 export const USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY = cdk.Duration.days(14);
+
+export const VERIFY_SERVICE_SETUP_LAMBDA_NAME = 'mathpracs-web-app-verify-service-setup';
+export const VERIFY_SERVICE_SETUP_LAMBDA_ID = 'VerifyServiceSetupFunction';
+export const VERIFY_SERVICE_SETUP_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const VERIFY_SERVICE_SETUP_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify_service_setup';
+export const VERIFY_SERVICE_SETUP_LAMBDA_HANDLER = 'lambda_handler';
+export const VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT = cdk.Duration.minutes(1);
+export const VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN = 'SECRETS_ARN';
+
+export const VERIFY_SERVICE_PROVIDER_ID = 'VerifyServiceProvider';
+
+export const VERIFY_SERVICE_ID = 'VerifyService';
+export const VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME = 'FriendlyName';
+export const VERIFY_SERVICE_PROPERTY_CODE_LENGTH = 'CodeLength';
+export const VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED = 'DoNotShareWarningEnabled';
+export const VERIFY_SERVICE_FRIENDLY_NAME = 'MathPracs';
+export const VERIFY_SERVICE_CODE_LENGTH = 6;
+export const VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED = true;
+
+export const METRICS_NAMESPACE = 'MathPracs/WebApp';

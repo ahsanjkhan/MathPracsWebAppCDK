@@ -1,9 +1,12 @@
 import * as cdk from 'aws-cdk-lib';
+import * as python from '@aws-cdk/aws-lambda-python-alpha';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as cr from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
 import {
   FRONTEND_BUCKET_NAME,
@@ -20,11 +23,30 @@ import {
   USER_POOL_CLIENT_ID_TOKEN_VALIDITY,
   USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
   USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
+  VERIFY_SERVICE_SETUP_LAMBDA_NAME,
+  VERIFY_SERVICE_SETUP_LAMBDA_ID,
+  VERIFY_SERVICE_SETUP_LAMBDA_RUNTIME,
+  VERIFY_SERVICE_SETUP_LAMBDA_ENTRY,
+  VERIFY_SERVICE_SETUP_LAMBDA_HANDLER,
+  VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT,
+  VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
+  VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN,
+  VERIFY_SERVICE_PROVIDER_ID,
+  VERIFY_SERVICE_ID,
+  VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME,
+  VERIFY_SERVICE_PROPERTY_CODE_LENGTH,
+  VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED,
+  VERIFY_SERVICE_FRIENDLY_NAME,
+  VERIFY_SERVICE_CODE_LENGTH,
+  VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED,
+  METRICS_NAMESPACE,
 } from "../config/constants";
 
 export class MathPracsWebAppStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
+
+    const apiSecretsArn = cdk.Fn.importValue('MathPracs-ApiSecrets-Arn');
 
     const frontendBucket = new s3.Bucket(this, FRONTEND_BUCKET_ID, {
       bucketName: `${FRONTEND_BUCKET_NAME}-${this.account}`,
@@ -68,6 +90,43 @@ export class MathPracsWebAppStack extends cdk.Stack {
       idTokenValidity: USER_POOL_CLIENT_ID_TOKEN_VALIDITY,
       accessTokenValidity: USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
       refreshTokenValidity: USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
+    });
+
+    const verifyServiceSetupLambda = new python.PythonFunction(this, VERIFY_SERVICE_SETUP_LAMBDA_ID, {
+      functionName: VERIFY_SERVICE_SETUP_LAMBDA_NAME,
+      runtime: VERIFY_SERVICE_SETUP_LAMBDA_RUNTIME,
+      entry: VERIFY_SERVICE_SETUP_LAMBDA_ENTRY,
+      handler: VERIFY_SERVICE_SETUP_LAMBDA_HANDLER,
+      timeout: VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT,
+      memorySize: VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
+    });
+
+    verifyServiceSetupLambda.addEnvironment(VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
+
+    verifyServiceSetupLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [apiSecretsArn]
+    }));
+
+    verifyServiceSetupLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const verifyServiceProvider = new cr.Provider(this, VERIFY_SERVICE_PROVIDER_ID, {
+      onEventHandler: verifyServiceSetupLambda,
+    });
+
+    const verifyService = new cdk.CustomResource(this, VERIFY_SERVICE_ID, {
+      serviceToken: verifyServiceProvider.serviceToken,
+      properties: {
+        [VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME]: VERIFY_SERVICE_FRIENDLY_NAME,
+        [VERIFY_SERVICE_PROPERTY_CODE_LENGTH]: VERIFY_SERVICE_CODE_LENGTH,
+        [VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED]: VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED,
+      },
     });
 
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
