@@ -9,13 +9,16 @@ You can learn more about MathPracs at https://mathpracs.com
 This uses the power of AWS Cloud Development Kit (CDK) to create the following infrastructure:
 
 1. AWS CodePipeline to manage automatic deployments (Beta then Prod) whenever a commit is pushed to GitHub.
-2. Frontend (React + Cloudscape) - https://github.com/ahsanjkhan/MathPracsWebApp
+2. Frontend (React + Cloudscape) and AWS Lambda Functions - https://github.com/ahsanjkhan/MathPracsWebApp
 3. AWS S3 Bucket holding the frontend build
 4. AWS CloudFront Distribution serving the frontend
+5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with custom authentication challenge Lambda triggers (define, create, verify)
+6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource
+7. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets)
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront.
+AWS CodePipeline, AWS S3, AWS CloudFront, AWS Cognito, AWS Lambda, AWS SecretsManager, Twilio Verify API.
 
 ### Multi-Account Pipeline
 
@@ -44,6 +47,18 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
    ```
 
 After this, all future changes are deployed automatically via the pipeline.
+
+#### Stack Dependencies
+
+This stack imports shared resources from other stacks. **Deploy in this order:**
+
+1. **[MathPracsPaymentRemindersCDK](https://github.com/ahsanjkhan/MathPracsPaymentRemindersCDK)** — Twilio API Secrets (`MathPracs-ApiSecrets-Arn`)
+
+It must be deployed in the target account before this stack.
+
+#### Post-Deploy: No Additional Secrets Needed
+
+This stack uses the Twilio secret created by MathPracsPaymentRemindersCDK. The Twilio Verify Service is created automatically during deployment (one per stage, in the shared Twilio account) and deleted if removed from the stack.
 
 #### Manual Deployments (Avoid if possible)
 1. Make changes on feature branch.

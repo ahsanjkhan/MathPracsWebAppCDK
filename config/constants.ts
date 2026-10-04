@@ -1,5 +1,6 @@
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as cdk from "aws-cdk-lib";
+import * as cognito from "aws-cdk-lib/aws-cognito";
 
 export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
 export const FRONTEND_BUCKET_ID = 'FrontendBucket';
@@ -14,6 +15,7 @@ export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'CloudFront URL for the web a
 
 export const USER_POOL_NAME = 'mathpracs-web-app-users';
 export const USER_POOL_ID = 'UserPool';
+export const USER_POOL_FEATURE_PLAN = cognito.FeaturePlan.LITE;
 
 export const USER_POOL_CLIENT_NAME = 'mathpracs-web-app-client';
 export const USER_POOL_CLIENT_ID = 'UserPoolClient';
@@ -39,5 +41,31 @@ export const VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED = 'DoNotShareW
 export const VERIFY_SERVICE_FRIENDLY_NAME = 'MathPracs';
 export const VERIFY_SERVICE_CODE_LENGTH = 6;
 export const VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED = true;
+
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-define-auth-challenge';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_ID = 'DefineAuthChallengeFunction';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/define_auth_challenge';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER = 'lambda_handler';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT = cdk.Duration.seconds(5);
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
+
+export const CREATE_AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-create-auth-challenge';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_ID = 'CreateAuthChallengeFunction';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const CREATE_AUTH_CHALLENGE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/create_auth_challenge';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER = 'lambda_handler';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT = cdk.Duration.seconds(5);
+export const CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
+
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-verify-auth-challenge';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ID = 'VerifyAuthChallengeFunction';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify_auth_challenge';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER = 'lambda_handler';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT = cdk.Duration.seconds(5);
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN = 'SECRETS_ARN';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID = 'VERIFY_SERVICE_SID';
 
 export const METRICS_NAMESPACE = 'MathPracs/WebApp';
