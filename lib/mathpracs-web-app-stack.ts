@@ -7,6 +7,8 @@ import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as cr from 'aws-cdk-lib/custom-resources';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import { Construct } from 'constructs';
 import {
   FRONTEND_BUCKET_NAME,
@@ -63,6 +65,58 @@ import {
   VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
   VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN,
   VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
+  SEND_LOGIN_CODE_LAMBDA_NAME,
+  SEND_LOGIN_CODE_LAMBDA_ID,
+  SEND_LOGIN_CODE_LAMBDA_RUNTIME,
+  SEND_LOGIN_CODE_LAMBDA_ENTRY,
+  SEND_LOGIN_CODE_LAMBDA_HANDLER,
+  SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
+  SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+  VERIFY_LOGIN_CODE_LAMBDA_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
+  VERIFY_LOGIN_CODE_LAMBDA_ENTRY,
+  VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
+  VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
+  VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+  REFRESH_LOGIN_LAMBDA_NAME,
+  REFRESH_LOGIN_LAMBDA_ID,
+  REFRESH_LOGIN_LAMBDA_RUNTIME,
+  REFRESH_LOGIN_LAMBDA_ENTRY,
+  REFRESH_LOGIN_LAMBDA_HANDLER,
+  REFRESH_LOGIN_LAMBDA_TIMEOUT,
+  REFRESH_LOGIN_LAMBDA_MEMORY_SIZE,
+  LOGOUT_LAMBDA_NAME,
+  LOGOUT_LAMBDA_ID,
+  LOGOUT_LAMBDA_RUNTIME,
+  LOGOUT_LAMBDA_ENTRY,
+  LOGOUT_LAMBDA_HANDLER,
+  LOGOUT_LAMBDA_TIMEOUT,
+  LOGOUT_LAMBDA_MEMORY_SIZE,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  WEB_APP_API_NAME,
+  WEB_APP_API_ID,
+  WEB_APP_API_DESCRIPTION,
+  WEB_APP_API_LOGIN_PATH,
+  WEB_APP_API_LOGIN_CODE_PATH,
+  WEB_APP_API_LOGIN_VERIFY_PATH,
+  WEB_APP_API_LOGIN_REFRESH_PATH,
+  WEB_APP_API_LOGOUT_PATH,
+  CFN_OUTPUT_API_URL_ID,
+  CFN_OUTPUT_API_URL_DESCRIPTION,
   METRICS_NAMESPACE,
 } from "../config/constants";
 
@@ -71,6 +125,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
     super(scope, id, props);
 
     const apiSecretsArn = cdk.Fn.importValue('MathPracs-ApiSecrets-Arn');
+    const studentsMetadataV2TableArn = cdk.Fn.importValue('MathPracs-StudentsMetadataV2Table-Arn');
+
+    const importedStudentsMetadataV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsMetadataV2TableName', studentsMetadataV2TableArn).tableName;
 
     const frontendBucket = new s3.Bucket(this, FRONTEND_BUCKET_ID, {
       bucketName: `${FRONTEND_BUCKET_NAME}-${this.account}`,
@@ -93,6 +150,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
       })),
     });
 
+    const frontendUrl = `https://${frontendDistribution.distributionDomainName}`;
+
     new s3deploy.BucketDeployment(this, FRONTEND_DEPLOYMENT_ID, {
       destinationBucket: frontendBucket,
       sources: [s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE)],
@@ -108,7 +167,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
-    userPool.addClient(USER_POOL_CLIENT_ID, {
+    const userPoolClient = userPool.addClient(USER_POOL_CLIENT_ID, {
       userPoolClientName: USER_POOL_CLIENT_NAME,
       generateSecret: true,
       authFlows: { custom: true },
@@ -217,9 +276,158 @@ export class MathPracsWebAppStack extends cdk.Stack {
     userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, createAuthChallengeLambda);
     userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, verifyAuthChallengeLambda);
 
+    const sendLoginCodeLambda = new python.PythonFunction(this, SEND_LOGIN_CODE_LAMBDA_ID, {
+      functionName: SEND_LOGIN_CODE_LAMBDA_NAME,
+      runtime: SEND_LOGIN_CODE_LAMBDA_RUNTIME,
+      entry: SEND_LOGIN_CODE_LAMBDA_ENTRY,
+      handler: SEND_LOGIN_CODE_LAMBDA_HANDLER,
+      timeout: SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
+      memorySize: SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+    });
+
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+    sendLoginCodeLambda.addEnvironment(IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
+      resources: [studentsMetadataV2TableArn]
+    }));
+
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [apiSecretsArn]
+    }));
+
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const verifyLoginCodeLambda = new python.PythonFunction(this, VERIFY_LOGIN_CODE_LAMBDA_ID, {
+      functionName: VERIFY_LOGIN_CODE_LAMBDA_NAME,
+      runtime: VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
+      entry: VERIFY_LOGIN_CODE_LAMBDA_ENTRY,
+      handler: VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
+      timeout: VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
+      memorySize: VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+    });
+
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+    verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
+      resources: [studentsMetadataV2TableArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: [
+        'cognito-idp:AdminGetUser',
+        'cognito-idp:AdminCreateUser',
+        'cognito-idp:AdminSetUserPassword',
+        'cognito-idp:AdminInitiateAuth',
+        'cognito-idp:AdminRespondToAuthChallenge',
+        'cognito-idp:DescribeUserPoolClient'
+      ],
+      resources: [userPool.userPoolArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const refreshLoginLambda = new python.PythonFunction(this, REFRESH_LOGIN_LAMBDA_ID, {
+      functionName: REFRESH_LOGIN_LAMBDA_NAME,
+      runtime: REFRESH_LOGIN_LAMBDA_RUNTIME,
+      entry: REFRESH_LOGIN_LAMBDA_ENTRY,
+      handler: REFRESH_LOGIN_LAMBDA_HANDLER,
+      timeout: REFRESH_LOGIN_LAMBDA_TIMEOUT,
+      memorySize: REFRESH_LOGIN_LAMBDA_MEMORY_SIZE,
+    });
+
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+
+    refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: [
+        'cognito-idp:AdminInitiateAuth',
+        'cognito-idp:DescribeUserPoolClient'
+      ],
+      resources: [userPool.userPoolArn]
+    }));
+
+    refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const logoutLambda = new python.PythonFunction(this, LOGOUT_LAMBDA_ID, {
+      functionName: LOGOUT_LAMBDA_NAME,
+      runtime: LOGOUT_LAMBDA_RUNTIME,
+      entry: LOGOUT_LAMBDA_ENTRY,
+      handler: LOGOUT_LAMBDA_HANDLER,
+      timeout: LOGOUT_LAMBDA_TIMEOUT,
+      memorySize: LOGOUT_LAMBDA_MEMORY_SIZE,
+    });
+
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+
+    logoutLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: [
+        'cognito-idp:DescribeUserPoolClient'
+      ],
+      resources: [userPool.userPoolArn]
+    }));
+
+    logoutLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const api = new apigateway.RestApi(this, WEB_APP_API_ID, {
+      restApiName: WEB_APP_API_NAME,
+      description: WEB_APP_API_DESCRIPTION,
+      defaultCorsPreflightOptions: {
+        allowOrigins: [frontendUrl],
+        allowMethods: ['POST'],
+        allowHeaders: ['Content-Type'],
+      },
+    });
+
+    const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH);
+    loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeLambda));
+    loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
+    loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
+    api.root.addResource(WEB_APP_API_LOGOUT_PATH).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
+
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
-      value: `https://${frontendDistribution.distributionDomainName}`,
+      value: frontendUrl,
       description: CFN_OUTPUT_FRONTEND_URL_DESCRIPTION
+    });
+
+    new cdk.CfnOutput(this, CFN_OUTPUT_API_URL_ID, {
+      value: api.url,
+      description: CFN_OUTPUT_API_URL_DESCRIPTION
     });
   }
 }

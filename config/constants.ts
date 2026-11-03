@@ -68,4 +68,62 @@ export const VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
 export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN = 'SECRETS_ARN';
 export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID = 'VERIFY_SERVICE_SID';
 
+export const SEND_LOGIN_CODE_LAMBDA_NAME = 'mathpracs-web-app-send-login-code';
+export const SEND_LOGIN_CODE_LAMBDA_ID = 'SendLoginCodeFunction';
+export const SEND_LOGIN_CODE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const SEND_LOGIN_CODE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/send_login_code';
+export const SEND_LOGIN_CODE_LAMBDA_HANDLER = 'lambda_handler';
+export const SEND_LOGIN_CODE_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE = 256;
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN = 'SECRETS_ARN';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID = 'VERIFY_SERVICE_SID';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+export const IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
+
+export const VERIFY_LOGIN_CODE_LAMBDA_NAME = 'mathpracs-web-app-verify-login-code';
+export const VERIFY_LOGIN_CODE_LAMBDA_ID = 'VerifyLoginCodeFunction';
+export const VERIFY_LOGIN_CODE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const VERIFY_LOGIN_CODE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify_login_code';
+export const VERIFY_LOGIN_CODE_LAMBDA_HANDLER = 'lambda_handler';
+export const VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID = 'USER_POOL_ID';
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_ID';
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+export const IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
+
+export const REFRESH_LOGIN_LAMBDA_NAME = 'mathpracs-web-app-refresh-login';
+export const REFRESH_LOGIN_LAMBDA_ID = 'RefreshLoginFunction';
+export const REFRESH_LOGIN_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const REFRESH_LOGIN_LAMBDA_ENTRY = '../MathPracsWebApp/backend/refresh_login';
+export const REFRESH_LOGIN_LAMBDA_HANDLER = 'lambda_handler';
+export const REFRESH_LOGIN_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const REFRESH_LOGIN_LAMBDA_MEMORY_SIZE = 256;
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID = 'USER_POOL_ID';
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_ID';
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+
+export const LOGOUT_LAMBDA_NAME = 'mathpracs-web-app-logout';
+export const LOGOUT_LAMBDA_ID = 'LogoutFunction';
+export const LOGOUT_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const LOGOUT_LAMBDA_ENTRY = '../MathPracsWebApp/backend/logout';
+export const LOGOUT_LAMBDA_HANDLER = 'lambda_handler';
+export const LOGOUT_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const LOGOUT_LAMBDA_MEMORY_SIZE = 256;
+export const LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_ID = 'USER_POOL_ID';
+export const LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_ID';
+export const LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+
+export const WEB_APP_API_NAME = 'MathPracs Web App API';
+export const WEB_APP_API_ID = 'WebAppApi';
+export const WEB_APP_API_DESCRIPTION = 'API for the MathPracs web app';
+export const WEB_APP_API_LOGIN_PATH = 'login';
+export const WEB_APP_API_LOGIN_CODE_PATH = 'code';
+export const WEB_APP_API_LOGIN_VERIFY_PATH = 'verify';
+export const WEB_APP_API_LOGIN_REFRESH_PATH = 'refresh';
+export const WEB_APP_API_LOGOUT_PATH = 'logout';
+
+export const CFN_OUTPUT_API_URL_ID = 'ApiUrl';
+export const CFN_OUTPUT_API_URL_DESCRIPTION = 'API Gateway URL for the web app';
+
 export const METRICS_NAMESPACE = 'MathPracs/WebApp';

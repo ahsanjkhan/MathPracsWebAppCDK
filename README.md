@@ -14,11 +14,12 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 4. AWS CloudFront Distribution serving the frontend
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with custom authentication challenge Lambda triggers (define, create, verify)
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource
-7. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets)
+7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend
+8. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table)
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront, AWS Cognito, AWS Lambda, AWS SecretsManager, Twilio Verify API.
+AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
 
 ### Multi-Account Pipeline
 
@@ -52,9 +53,10 @@ After this, all future changes are deployed automatically via the pipeline.
 
 This stack imports shared resources from other stacks. **Deploy in this order:**
 
-1. **[MathPracsPaymentRemindersCDK](https://github.com/ahsanjkhan/MathPracsPaymentRemindersCDK)** — Twilio API Secrets (`MathPracs-ApiSecrets-Arn`)
+1. **[MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)** — StudentsMetadataV2 DynamoDB Table (`MathPracs-StudentsMetadataV2Table-Arn`)
+2. **[MathPracsPaymentRemindersCDK](https://github.com/ahsanjkhan/MathPracsPaymentRemindersCDK)** — Twilio API Secrets (`MathPracs-ApiSecrets-Arn`)
 
-It must be deployed in the target account before this stack.
+Both must be deployed in the target account before this stack.
 
 #### Post-Deploy: No Additional Secrets Needed
 
