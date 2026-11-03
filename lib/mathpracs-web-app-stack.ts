@@ -353,7 +353,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     sendLoginCodeLambda.addEnvironment(IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
 
-    loginAttemptsTable.grantReadData(sendLoginCodeLambda);
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [loginAttemptsTable.tableArn]
+    }));
 
     sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
@@ -389,7 +392,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
 
-    loginAttemptsTable.grantReadWriteData(verifyLoginCodeLambda);
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+      resources: [loginAttemptsTable.tableArn]
+    }));
 
     verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
