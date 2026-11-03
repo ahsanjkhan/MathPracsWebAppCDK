@@ -9,6 +9,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as cr from 'aws-cdk-lib/custom-resources';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
 import { Construct } from 'constructs';
 import {
   FRONTEND_BUCKET_NAME,
@@ -117,6 +118,20 @@ import {
   WEB_APP_API_LOGOUT_PATH,
   CFN_OUTPUT_API_URL_ID,
   CFN_OUTPUT_API_URL_DESCRIPTION,
+  SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+  VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+  REFRESH_LOGIN_LAMBDA_RESERVED_CONCURRENCY,
+  LOGOUT_LAMBDA_RESERVED_CONCURRENCY,
+  WEB_APP_API_THROTTLING_RATE_LIMIT,
+  WEB_APP_API_THROTTLING_BURST_LIMIT,
+  WEB_APP_API_WEB_ACL_NAME,
+  WEB_APP_API_WEB_ACL_ID,
+  WEB_APP_API_WEB_ACL_ASSOCIATION_ID,
+  WEB_APP_API_WEB_ACL_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
   METRICS_NAMESPACE,
 } from "../config/constants";
 
@@ -141,6 +156,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
       },
       defaultRootObject: 'index.html',
       errorResponses: [403, 404].map((httpStatus) => ({
@@ -283,6 +299,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: SEND_LOGIN_CODE_LAMBDA_HANDLER,
       timeout: SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
       memorySize: SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
@@ -315,6 +332,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
       timeout: VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
       memorySize: VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
@@ -354,6 +372,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: REFRESH_LOGIN_LAMBDA_HANDLER,
       timeout: REFRESH_LOGIN_LAMBDA_TIMEOUT,
       memorySize: REFRESH_LOGIN_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: REFRESH_LOGIN_LAMBDA_RESERVED_CONCURRENCY,
     });
 
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
@@ -383,6 +402,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: LOGOUT_LAMBDA_HANDLER,
       timeout: LOGOUT_LAMBDA_TIMEOUT,
       memorySize: LOGOUT_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: LOGOUT_LAMBDA_RESERVED_CONCURRENCY,
     });
 
     logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
@@ -407,6 +427,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
     const api = new apigateway.RestApi(this, WEB_APP_API_ID, {
       restApiName: WEB_APP_API_NAME,
       description: WEB_APP_API_DESCRIPTION,
+      deployOptions: {
+        throttlingRateLimit: WEB_APP_API_THROTTLING_RATE_LIMIT,
+        throttlingBurstLimit: WEB_APP_API_THROTTLING_BURST_LIMIT,
+      },
       defaultCorsPreflightOptions: {
         allowOrigins: [frontendUrl],
         allowMethods: ['POST'],
@@ -419,6 +443,41 @@ export class MathPracsWebAppStack extends cdk.Stack {
     loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
     api.root.addResource(WEB_APP_API_LOGOUT_PATH).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
+
+    const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
+      name: WEB_APP_API_WEB_ACL_NAME,
+      scope: 'REGIONAL',
+      defaultAction: { allow: {} },
+      visibilityConfig: {
+        cloudWatchMetricsEnabled: true,
+        metricName: WEB_APP_API_WEB_ACL_METRIC_NAME,
+        sampledRequestsEnabled: true,
+      },
+      rules: [
+        {
+          name: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME,
+          priority: 0,
+          action: { block: {} },
+          statement: {
+            rateBasedStatement: {
+              aggregateKeyType: 'IP',
+              limit: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
+              evaluationWindowSec: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+      ],
+    });
+
+    new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
+      resourceArn: api.deploymentStage.stageArn,
+      webAclArn: apiWebAcl.attrArn,
+    });
 
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
       value: frontendUrl,

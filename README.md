@@ -11,15 +11,16 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 1. AWS CodePipeline to manage automatic deployments (Beta then Prod) whenever a commit is pushed to GitHub.
 2. Frontend (React + Cloudscape) and AWS Lambda Functions - https://github.com/ahsanjkhan/MathPracsWebApp
 3. AWS S3 Bucket holding the frontend build
-4. AWS CloudFront Distribution serving the frontend
+4. AWS CloudFront Distribution serving the frontend, with the managed security headers policy
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with custom authentication challenge Lambda triggers (define, create, verify)
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource
-7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend
-8. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table)
+7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend, with stage throttling and reserved concurrency on its Lambdas
+8. AWS WAF web ACL on the API with a per-IP rate limit
+9. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table)
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
+AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
 
 ### Multi-Account Pipeline
 
@@ -33,14 +34,20 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
 
 1. **Install Node.js** (version 20), **AWS CLI**, and **Finch** (`brew install finch && finch vm init && finch vm start`)
 
-2. **Bootstrap CDK in the new account** (with new account creds exported):
+2. **Raise the Lambda concurrent executions quota to 1000** (with new account creds exported). New accounts can start at 10, which is too low for the reserved concurrency this stack sets. Wait until the request shows `APPROVED`:
+   ```bash
+   aws service-quotas request-service-quota-increase --service-code lambda --quota-code L-B99A9384 --desired-value 1000
+   aws service-quotas list-requested-service-quota-change-history --service-code lambda --query "RequestedQuotas[].[QuotaCode,DesiredValue,Status]" --output text
+   ```
+
+3. **Bootstrap CDK in the new account** (with new account creds exported):
    ```bash
    npx cdk bootstrap aws://<NEW_ACCOUNT_ID>/us-east-1 \
      --trust <PIPELINE_ACCOUNT_ID> \
      --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
    ```
 
-3. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
+4. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
    ```bash
    (cd ../MathPracsWebApp/frontend && npm install && npm run build)
    npm install
