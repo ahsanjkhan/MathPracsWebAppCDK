@@ -16,7 +16,8 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource
 7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend, with stage throttling and reserved concurrency on its Lambdas
 8. AWS WAF web ACL on the API with a per-IP rate limit
-9. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table)
+9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
+10. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table)
 
 ### What Are The Components
 
@@ -76,6 +77,15 @@ This stack uses the Twilio secret created by MathPracsPaymentRemindersCDK. The T
    ```bash
    CDK_DOCKER=finch npx cdk deploy MathPracsWebAppStack
    ```
+
+#### Unlocking A Locked Phone Number
+
+After 5 incorrect login codes in a row, a phone number is locked and its user sees "Unable to log in. Please contact MathPracs." To unlock it (with that stage's account creds exported), delete its item, using the number in StudentsMetadataV2 format:
+
+```bash
+aws dynamodb delete-item --table-name mathpracs-web-app-login-attempts \
+  --key '{"phoneNumber": {"S": "<PHONE_NUMBER>"}}'
+```
 
 ### Useful Commands
 

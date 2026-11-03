@@ -24,6 +24,10 @@ import {
   FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
   CFN_OUTPUT_FRONTEND_URL_DESCRIPTION,
+  LOGIN_ATTEMPTS_TABLE_NAME,
+  LOGIN_ATTEMPTS_TABLE_ID,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
   USER_POOL_NAME,
   USER_POOL_ID,
   USER_POOL_FEATURE_PLAN,
@@ -209,6 +213,13 @@ export class MathPracsWebAppStack extends cdk.Stack {
       distributionPaths: ['/*'],
     });
 
+    const loginAttemptsTable = new dynamodb.Table(this, LOGIN_ATTEMPTS_TABLE_ID, {
+      tableName: LOGIN_ATTEMPTS_TABLE_NAME,
+      partitionKey: { name: 'phoneNumber', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
     const userPool = new cognito.UserPool(this, USER_POOL_ID, {
       userPoolName: USER_POOL_NAME,
       featurePlan: USER_POOL_FEATURE_PLAN,
@@ -339,7 +350,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     sendLoginCodeLambda.addEnvironment(IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+
+    loginAttemptsTable.grantReadData(sendLoginCodeLambda);
 
     sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
@@ -372,7 +386,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+
+    loginAttemptsTable.grantReadWriteData(verifyLoginCodeLambda);
 
     verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
