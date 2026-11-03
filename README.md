@@ -9,9 +9,9 @@ You can learn more about MathPracs at https://mathpracs.com
 This uses the power of AWS Cloud Development Kit (CDK) to create the following infrastructure:
 
 1. AWS CodePipeline to manage automatic deployments (Beta then Prod) whenever a commit is pushed to GitHub.
-2. Frontend (React + Cloudscape) and AWS Lambda Functions - https://github.com/ahsanjkhan/MathPracsWebApp
-3. AWS S3 Bucket holding the frontend build
-4. AWS CloudFront Distribution serving the frontend, with the managed security headers policy
+2. Frontend (React + Mantine) and AWS Lambda Functions - https://github.com/ahsanjkhan/MathPracsWebApp
+3. AWS S3 Bucket holding the frontend build and a `config.json` with that stage's API URL
+4. AWS CloudFront Distribution serving the frontend, with a security headers policy including a Content-Security-Policy that only allows calls to this stage's API
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with custom authentication challenge Lambda triggers (define, create, verify)
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource
 7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend, with stage throttling and reserved concurrency on its Lambdas

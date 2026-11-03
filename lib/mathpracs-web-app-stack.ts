@@ -17,6 +17,11 @@ import {
   FRONTEND_DISTRIBUTION_ID,
   FRONTEND_DEPLOYMENT_ID,
   FRONTEND_DEPLOYMENT_SOURCE,
+  FRONTEND_CONFIG_FILE_NAME,
+  FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
+  FRONTEND_RESPONSE_HEADERS_POLICY_ID,
+  FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE,
+  FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
   CFN_OUTPUT_FRONTEND_URL_DESCRIPTION,
   USER_POOL_NAME,
@@ -152,11 +157,37 @@ export class MathPracsWebAppStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
+    const api = new apigateway.RestApi(this, WEB_APP_API_ID, {
+      restApiName: WEB_APP_API_NAME,
+      description: WEB_APP_API_DESCRIPTION,
+      deployOptions: {
+        throttlingRateLimit: WEB_APP_API_THROTTLING_RATE_LIMIT,
+        throttlingBurstLimit: WEB_APP_API_THROTTLING_BURST_LIMIT,
+      },
+    });
+
+    const apiOrigin = `https://${api.restApiId}.execute-api.${this.region}.${this.urlSuffix}`;
+
+    const frontendResponseHeadersPolicy = new cloudfront.ResponseHeadersPolicy(this, FRONTEND_RESPONSE_HEADERS_POLICY_ID, {
+      responseHeadersPolicyName: FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
+      securityHeadersBehavior: {
+        contentSecurityPolicy: {
+          contentSecurityPolicy: [...FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES, `connect-src 'self' ${apiOrigin}`].join('; '),
+          override: true,
+        },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.SAMEORIGIN, override: true },
+        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
+        strictTransportSecurity: { accessControlMaxAge: FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE, override: true },
+        xssProtection: { protection: true, modeBlock: true, override: true },
+      },
+    });
+
     const frontendDistribution = new cloudfront.Distribution(this, FRONTEND_DISTRIBUTION_ID, {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
+        responseHeadersPolicy: frontendResponseHeadersPolicy,
       },
       defaultRootObject: 'index.html',
       errorResponses: [403, 404].map((httpStatus) => ({
@@ -170,7 +201,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     new s3deploy.BucketDeployment(this, FRONTEND_DEPLOYMENT_ID, {
       destinationBucket: frontendBucket,
-      sources: [s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE)],
+      sources: [
+        s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE),
+        s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { apiUrl: api.url }),
+      ],
       distribution: frontendDistribution,
       distributionPaths: ['/*'],
     });
@@ -424,25 +458,17 @@ export class MathPracsWebAppStack extends cdk.Stack {
       }
     }));
 
-    const api = new apigateway.RestApi(this, WEB_APP_API_ID, {
-      restApiName: WEB_APP_API_NAME,
-      description: WEB_APP_API_DESCRIPTION,
-      deployOptions: {
-        throttlingRateLimit: WEB_APP_API_THROTTLING_RATE_LIMIT,
-        throttlingBurstLimit: WEB_APP_API_THROTTLING_BURST_LIMIT,
-      },
-      defaultCorsPreflightOptions: {
-        allowOrigins: [frontendUrl],
-        allowMethods: ['POST'],
-        allowHeaders: ['Content-Type'],
-      },
-    });
+    const apiCorsPreflightOptions: apigateway.CorsOptions = {
+      allowOrigins: [frontendUrl],
+      allowMethods: ['POST'],
+      allowHeaders: ['Content-Type'],
+    };
 
-    const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH);
+    const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions });
     loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
-    api.root.addResource(WEB_APP_API_LOGOUT_PATH).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
+    api.root.addResource(WEB_APP_API_LOGOUT_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions }).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
 
     const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
       name: WEB_APP_API_WEB_ACL_NAME,

@@ -9,6 +9,22 @@ export const FRONTEND_DISTRIBUTION_ID = 'FrontendDistribution';
 
 export const FRONTEND_DEPLOYMENT_ID = 'FrontendDeployment';
 export const FRONTEND_DEPLOYMENT_SOURCE = '../MathPracsWebApp/frontend/dist';
+export const FRONTEND_CONFIG_FILE_NAME = 'config.json';
+
+export const FRONTEND_RESPONSE_HEADERS_POLICY_NAME = 'mathpracs-web-app-frontend-security-headers';
+export const FRONTEND_RESPONSE_HEADERS_POLICY_ID = 'FrontendResponseHeadersPolicy';
+export const FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE = cdk.Duration.days(365);
+export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+];
 
 export const CFN_OUTPUT_FRONTEND_URL_ID = 'FrontendUrl';
 export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'CloudFront URL for the web app';
