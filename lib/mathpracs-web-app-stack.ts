@@ -10,6 +10,11 @@ import * as cr from 'aws-cdk-lib/custom-resources';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatch_actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Construct } from 'constructs';
 import {
   FRONTEND_BUCKET_NAME,
@@ -150,6 +155,32 @@ import {
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+  ALARM_NOTIFIER_LAMBDA_NAME,
+  ALARM_NOTIFIER_LAMBDA_ID,
+  ALARM_NOTIFIER_LAMBDA_RUNTIME,
+  ALARM_NOTIFIER_LAMBDA_ENTRY,
+  ALARM_NOTIFIER_LAMBDA_HANDLER,
+  ALARM_NOTIFIER_LAMBDA_TIMEOUT,
+  ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+  ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN,
+  ALARM_NOTIFIER_DLQ_NAME,
+  ALARM_NOTIFIER_DLQ_ID,
+  ALARM_NOTIFIER_DLQ_RETENTION_PERIOD,
+  ALARM_SNS_TOPIC_NAME,
+  ALARM_SNS_TOPIC_ID,
+  ALARM_NUMBER_LOCKED_ID,
+  ALARM_NUMBER_LOCKED_NAME,
+  ALARM_NUMBER_LOCKED_DESCRIPTION,
+  ALARM_NUMBER_LOCKED_PERIOD,
+  ALARM_NUMBER_LOCKED_THRESHOLD,
+  ALARM_CODE_REJECTED_SPIKE_ID,
+  ALARM_CODE_REJECTED_SPIKE_NAME,
+  ALARM_CODE_REJECTED_SPIKE_DESCRIPTION,
+  ALARM_CODE_REJECTED_SPIKE_PERIOD,
+  ALARM_CODE_REJECTED_SPIKE_THRESHOLD,
+  METRIC_CATEGORY_LOGIN_SECURITY,
+  METRIC_REASON_NUMBER_LOCKED,
+  METRIC_REASON_CODE_REJECTED,
   METRICS_NAMESPACE,
 } from "../config/constants";
 
@@ -158,6 +189,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     super(scope, id, props);
 
     const apiSecretsArn = cdk.Fn.importValue('MathPracs-ApiSecrets-Arn');
+    const discordSecretsArn = cdk.Fn.importValue('MathPracs-DiscordCredentials-Arn');
     const studentsMetadataV2TableArn = cdk.Fn.importValue('MathPracs-StudentsMetadataV2Table-Arn');
 
     const importedStudentsMetadataV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsMetadataV2TableName', studentsMetadataV2TableArn).tableName;
@@ -541,6 +573,69 @@ export class MathPracsWebAppStack extends cdk.Stack {
       resourceArn: api.deploymentStage.stageArn,
       webAclArn: apiWebAcl.attrArn,
     });
+
+    const alarmTopic = new sns.Topic(this, ALARM_SNS_TOPIC_ID, {
+      topicName: ALARM_SNS_TOPIC_NAME,
+    });
+
+    const alarmNotifierLambda = new python.PythonFunction(this, ALARM_NOTIFIER_LAMBDA_ID, {
+      functionName: ALARM_NOTIFIER_LAMBDA_NAME,
+      runtime: ALARM_NOTIFIER_LAMBDA_RUNTIME,
+      entry: ALARM_NOTIFIER_LAMBDA_ENTRY,
+      handler: ALARM_NOTIFIER_LAMBDA_HANDLER,
+      timeout: ALARM_NOTIFIER_LAMBDA_TIMEOUT,
+      memorySize: ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+    });
+
+    alarmNotifierLambda.addEnvironment(ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN, discordSecretsArn);
+
+    alarmNotifierLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [discordSecretsArn]
+    }));
+
+    const alarmNotifierDlq = new sqs.Queue(this, ALARM_NOTIFIER_DLQ_ID, {
+      queueName: ALARM_NOTIFIER_DLQ_NAME,
+      retentionPeriod: ALARM_NOTIFIER_DLQ_RETENTION_PERIOD,
+    });
+
+    alarmTopic.addSubscription(new sns_subscriptions.LambdaSubscription(alarmNotifierLambda, {
+      deadLetterQueue: alarmNotifierDlq,
+    }));
+
+    const numberLockedAlarm = new cloudwatch.Alarm(this, ALARM_NUMBER_LOCKED_ID, {
+      alarmName: ALARM_NUMBER_LOCKED_NAME,
+      alarmDescription: ALARM_NUMBER_LOCKED_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_CATEGORY_LOGIN_SECURITY,
+        dimensionsMap: { Reason: METRIC_REASON_NUMBER_LOCKED },
+        statistic: 'Sum',
+        period: ALARM_NUMBER_LOCKED_PERIOD,
+      }),
+      threshold: ALARM_NUMBER_LOCKED_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    numberLockedAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    const codeRejectedSpikeAlarm = new cloudwatch.Alarm(this, ALARM_CODE_REJECTED_SPIKE_ID, {
+      alarmName: ALARM_CODE_REJECTED_SPIKE_NAME,
+      alarmDescription: ALARM_CODE_REJECTED_SPIKE_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_CATEGORY_LOGIN_SECURITY,
+        dimensionsMap: { Reason: METRIC_REASON_CODE_REJECTED },
+        statistic: 'Sum',
+        period: ALARM_CODE_REJECTED_SPIKE_PERIOD,
+      }),
+      threshold: ALARM_CODE_REJECTED_SPIKE_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    codeRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
 
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
       value: frontendUrl,

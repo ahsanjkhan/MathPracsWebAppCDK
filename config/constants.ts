@@ -171,4 +171,36 @@ export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS = 300;
 export const CFN_OUTPUT_API_URL_ID = 'ApiUrl';
 export const CFN_OUTPUT_API_URL_DESCRIPTION = 'API Gateway URL for the web app';
 
+export const ALARM_NOTIFIER_LAMBDA_NAME = 'mathpracs-web-app-alarm-notifier';
+export const ALARM_NOTIFIER_LAMBDA_ID = 'AlarmNotifierFunction';
+export const ALARM_NOTIFIER_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const ALARM_NOTIFIER_LAMBDA_ENTRY = '../MathPracsWebApp/backend/alarm_notifier';
+export const ALARM_NOTIFIER_LAMBDA_HANDLER = 'lambda_handler';
+export const ALARM_NOTIFIER_LAMBDA_TIMEOUT = cdk.Duration.seconds(30);
+export const ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE = 128;
+export const ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN = 'DISCORD_SECRETS_ARN';
+
+export const ALARM_NOTIFIER_DLQ_NAME = 'mathpracs-web-app-alarm-notifier-dlq';
+export const ALARM_NOTIFIER_DLQ_ID = 'AlarmNotifierDLQ';
+export const ALARM_NOTIFIER_DLQ_RETENTION_PERIOD = cdk.Duration.days(14);
+
+export const ALARM_SNS_TOPIC_NAME = 'mathpracs-web-app-alarms';
+export const ALARM_SNS_TOPIC_ID = 'WebAppAlarmTopic';
+
+export const ALARM_NUMBER_LOCKED_ID = 'NumberLockedAlarm';
+export const ALARM_NUMBER_LOCKED_NAME = 'mathpracs-web-app-number-locked';
+export const ALARM_NUMBER_LOCKED_DESCRIPTION = 'Web App: a phone number was locked after too many incorrect login codes';
+export const ALARM_NUMBER_LOCKED_PERIOD = cdk.Duration.minutes(1);
+export const ALARM_NUMBER_LOCKED_THRESHOLD = 1;
+
+export const ALARM_CODE_REJECTED_SPIKE_ID = 'CodeRejectedSpikeAlarm';
+export const ALARM_CODE_REJECTED_SPIKE_NAME = 'mathpracs-web-app-code-rejected-spike';
+export const ALARM_CODE_REJECTED_SPIKE_DESCRIPTION = 'Web App: more than 20 incorrect login codes in an hour';
+export const ALARM_CODE_REJECTED_SPIKE_PERIOD = cdk.Duration.hours(1);
+export const ALARM_CODE_REJECTED_SPIKE_THRESHOLD = 20;
+
+export const METRIC_CATEGORY_LOGIN_SECURITY = 'LoginSecurity';
+export const METRIC_REASON_NUMBER_LOCKED = 'NumberLocked';
+export const METRIC_REASON_CODE_REJECTED = 'CodeRejected';
+
 export const METRICS_NAMESPACE = 'MathPracs/WebApp';

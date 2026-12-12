@@ -17,11 +17,12 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend, with stage throttling and reserved concurrency on its Lambdas
 8. AWS WAF web ACL on the API with a per-IP rate limit
 9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
-10. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table)
+10. AWS CloudWatch Alarms (a phone number got locked; more than 20 incorrect login codes in an hour) that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord
+11. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table, Discord Secrets)
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
+AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
 
 ### Multi-Account Pipeline
 
@@ -61,12 +62,16 @@ After this, all future changes are deployed automatically via the pipeline.
 
 This stack imports shared resources from other stacks. **Deploy in this order:**
 
-1. **[MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)** — StudentsMetadataV2 DynamoDB Table (`MathPracs-StudentsMetadataV2Table-Arn`)
+1. **[MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)** — StudentsMetadataV2 DynamoDB Table (`MathPracs-StudentsMetadataV2Table-Arn`), Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
 2. **[MathPracsPaymentRemindersCDK](https://github.com/ahsanjkhan/MathPracsPaymentRemindersCDK)** — Twilio API Secrets (`MathPracs-ApiSecrets-Arn`)
 
 Both must be deployed in the target account before this stack.
 
-#### Post-Deploy: No Additional Secrets Needed
+#### Post-Deploy: Discord Alarms Channel
+
+Create a `#web-app-alarms` Discord channel and add its ID to the shared Discord secret (`tutoring-api/discord-credentials-cdk`, from MathPracs-TutoringManagement-CDK) under the key `web_app_alarms_channel_id`, in each account. The alarm notifier Lambda posts there.
+
+#### Post-Deploy: Twilio Secret Already Shared
 
 This stack uses the Twilio secret created by MathPracsPaymentRemindersCDK. The Twilio Verify Service is created automatically during deployment (one per stage, in the shared Twilio account) and deleted if removed from the stack.
 
