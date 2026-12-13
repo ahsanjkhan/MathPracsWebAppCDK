@@ -18,7 +18,8 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 8. AWS WAF web ACL on the API with a per-IP rate limit
 9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
 10. AWS CloudWatch Alarms (a phone number got locked; more than 20 incorrect login codes in an hour) that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord
-11. Cross-stack imports from MathPracsPaymentRemindersCDK (Twilio API Secrets) and MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table, Discord Secrets)
+11. A manually created AWS SecretsManager secret (`mathpracs-web-app-twilio-credentials`) holding a Twilio Restricted API key that can only use Twilio Verify, one key per stage
+12. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table, Discord Secrets)
 
 ### What Are The Components
 
@@ -42,14 +43,33 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
    aws service-quotas list-requested-service-quota-change-history --service-code lambda --query "RequestedQuotas[].[QuotaCode,DesiredValue,Status]" --output text
    ```
 
-3. **Bootstrap CDK in the new account** (with new account creds exported):
+3. **Create a Twilio Restricted API key for this stage** (beta and prod share one Twilio account, but each stage gets its own key so either can be revoked alone):
+   1. In the Twilio Console, go to **Account → API keys & tokens → Create API key**.
+   2. Name it `mathpracs-web-app-beta` or `mathpracs-web-app-prod`, and set **Key type** to **Restricted**.
+   3. Under **Permissions**, grant only these **Verify** permissions:
+      - Services: create, update, delete
+      - Rate Limits: list, create, update
+      - Rate Limit Buckets: list, create, update
+      - Verifications: create
+      - Verification Checks: create
+   4. Click **Create**, then copy the key's **SID** (starts with `SK`) and **Secret**. Twilio shows the secret only once.
+   5. Copy your **Account SID** (starts with `AC`) from the Twilio Console home page.
+
+4. **Store the key in AWS Secrets Manager** (with new account creds exported). This must exist before the first deploy, because the Twilio Verify Service is created during deployment:
+   ```bash
+   aws secretsmanager create-secret --name mathpracs-web-app-twilio-credentials \
+     --description "Twilio Restricted API key (Verify only) for the MathPracs web app" \
+     --secret-string '{"twilioAccountSid":"<AC...>","twilioApiKeySid":"<SK...>","twilioApiKeySecret":"<KEY_SECRET>"}'
+   ```
+
+5. **Bootstrap CDK in the new account** (with new account creds exported):
    ```bash
    npx cdk bootstrap aws://<NEW_ACCOUNT_ID>/us-east-1 \
      --trust <PIPELINE_ACCOUNT_ID> \
      --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
    ```
 
-4. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
+6. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
    ```bash
    (cd ../MathPracsWebApp/frontend && npm install && npm run build)
    npm install
@@ -60,20 +80,19 @@ After this, all future changes are deployed automatically via the pipeline.
 
 #### Stack Dependencies
 
-This stack imports shared resources from other stacks. **Deploy in this order:**
+This stack imports shared resources from [MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK):
+- StudentsMetadataV2 DynamoDB Table (`MathPracs-StudentsMetadataV2Table-Arn`)
+- Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
 
-1. **[MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)** — StudentsMetadataV2 DynamoDB Table (`MathPracs-StudentsMetadataV2Table-Arn`), Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
-2. **[MathPracsPaymentRemindersCDK](https://github.com/ahsanjkhan/MathPracsPaymentRemindersCDK)** — Twilio API Secrets (`MathPracs-ApiSecrets-Arn`)
-
-Both must be deployed in the target account before this stack.
+**That stack must be deployed first** in the target account.
 
 #### Post-Deploy: Discord Alarms Channel
 
 Create a `#web-app-alarms` Discord channel and add its ID to the shared Discord secret (`tutoring-api/discord-credentials-cdk`, from MathPracs-TutoringManagement-CDK) under the key `web_app_alarms_channel_id`, in each account. The alarm notifier Lambda posts there.
 
-#### Post-Deploy: Twilio Secret Already Shared
+#### Twilio Verify Service
 
-This stack uses the Twilio secret created by MathPracsPaymentRemindersCDK. The Twilio Verify Service is created automatically during deployment (one per stage, in the shared Twilio account) and deleted if removed from the stack.
+The Twilio Verify Service is created automatically during deployment (one per stage, in the shared Twilio account) using the stage's Restricted API key, and deleted if removed from the stack.
 
 #### Manual Deployments (Avoid if possible)
 1. Make changes on feature branch.
@@ -102,6 +121,18 @@ USER_POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 \
 aws cognito-idp admin-user-global-sign-out --user-pool-id "$USER_POOL_ID" \
   --username <PHONE_NUMBER>
 ```
+
+#### Rotating The Twilio API Key
+
+Do this if a key may have leaked, or to rotate it routinely (with that stage's account creds exported). The Lambdas read the secret on every call, so the new key is used immediately:
+1. Create a new Restricted API key in Twilio with the same permissions (First-Time Setup step 3).
+2. Put it in the secret:
+   ```bash
+   aws secretsmanager put-secret-value --secret-id mathpracs-web-app-twilio-credentials \
+     --secret-string '{"twilioAccountSid":"<AC...>","twilioApiKeySid":"<NEW_SK...>","twilioApiKeySecret":"<NEW_KEY_SECRET>"}'
+   ```
+3. Send a login code on that stage's web app to confirm it works.
+4. Delete the old key in the Twilio Console (**Account → API keys & tokens**).
 
 ### Useful Commands
 

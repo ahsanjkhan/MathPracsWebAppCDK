@@ -7,6 +7,7 @@ import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as cr from 'aws-cdk-lib/custom-resources';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
@@ -29,6 +30,8 @@ import {
   FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
   CFN_OUTPUT_FRONTEND_URL_DESCRIPTION,
+  TWILIO_CREDENTIALS_SECRET_NAME,
+  TWILIO_CREDENTIALS_SECRET_ID,
   LOGIN_ATTEMPTS_TABLE_NAME,
   LOGIN_ATTEMPTS_TABLE_ID,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
@@ -50,7 +53,7 @@ import {
   VERIFY_SERVICE_SETUP_LAMBDA_HANDLER,
   VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT,
   VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
-  VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN,
+  VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
   VERIFY_SERVICE_PROVIDER_ID,
   VERIFY_SERVICE_ID,
   VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME,
@@ -89,7 +92,7 @@ import {
   VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
   VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
   VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
   VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_NAME,
   SEND_LOGIN_CODE_LAMBDA_ID,
@@ -119,7 +122,7 @@ import {
   LOGOUT_LAMBDA_HANDLER,
   LOGOUT_LAMBDA_TIMEOUT,
   LOGOUT_LAMBDA_MEMORY_SIZE,
-  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
@@ -192,11 +195,12 @@ export class MathPracsWebAppStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    const apiSecretsArn = cdk.Fn.importValue('MathPracs-ApiSecrets-Arn');
     const discordSecretsArn = cdk.Fn.importValue('MathPracs-DiscordCredentials-Arn');
     const studentsMetadataV2TableArn = cdk.Fn.importValue('MathPracs-StudentsMetadataV2Table-Arn');
 
     const importedStudentsMetadataV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsMetadataV2TableName', studentsMetadataV2TableArn).tableName;
+
+    const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
 
     const frontendBucket = new s3.Bucket(this, FRONTEND_BUCKET_ID, {
       bucketName: `${FRONTEND_BUCKET_NAME}-${this.account}`,
@@ -297,12 +301,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
     });
 
-    verifyServiceSetupLambda.addEnvironment(VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
+    verifyServiceSetupLambda.addEnvironment(VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
 
-    verifyServiceSetupLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['secretsmanager:GetSecretValue'],
-      resources: [apiSecretsArn]
-    }));
+    twilioCredentialsSecret.grantRead(verifyServiceSetupLambda);
 
     verifyServiceSetupLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['cloudwatch:PutMetricData'],
@@ -356,13 +357,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
     });
 
-    verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
+    verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
     verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
 
-    verifyAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['secretsmanager:GetSecretValue'],
-      resources: [apiSecretsArn]
-    }));
+    twilioCredentialsSecret.grantRead(verifyAuthChallengeLambda);
 
     defineAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['cloudwatch:PutMetricData'],
@@ -402,7 +400,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
-    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_API_SECRETS_ARN, apiSecretsArn);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME, VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
@@ -419,10 +417,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       resources: [studentsMetadataV2TableArn]
     }));
 
-    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['secretsmanager:GetSecretValue'],
-      resources: [apiSecretsArn]
-    }));
+    twilioCredentialsSecret.grantRead(sendLoginCodeLambda);
 
     sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['cloudwatch:PutMetricData'],
