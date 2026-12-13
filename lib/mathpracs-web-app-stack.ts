@@ -38,6 +38,8 @@ import {
   USER_POOL_FEATURE_PLAN,
   USER_POOL_CLIENT_NAME,
   USER_POOL_CLIENT_ID,
+  USER_POOL_CLIENT_SECRET_ARN_ATTRIBUTE,
+  USER_POOL_CLIENT_PUBLISH_SECRETS_IN_SECRETS_MANAGER_PROPERTY,
   USER_POOL_CLIENT_ID_TOKEN_VALIDITY,
   USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
   USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
@@ -123,13 +125,15 @@ import {
   IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
   REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
   REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
-  LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
   LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
   LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   WEB_APP_API_NAME,
   WEB_APP_API_ID,
@@ -277,6 +281,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       accessTokenValidity: USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
       refreshTokenValidity: USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
     });
+
+    const cfnUserPoolClient = userPoolClient.node.defaultChild as cognito.CfnUserPoolClient;
+    cfnUserPoolClient.addPropertyOverride(USER_POOL_CLIENT_PUBLISH_SECRETS_IN_SECRETS_MANAGER_PROPERTY, true);
+    const userPoolClientSecretArn = cfnUserPoolClient.getAtt(USER_POOL_CLIENT_SECRET_ARN_ATTRIBUTE).toString();
 
     const verifyServiceSetupLambda = new python.PythonFunction(this, VERIFY_SERVICE_SETUP_LAMBDA_ID, {
       functionName: VERIFY_SERVICE_SETUP_LAMBDA_NAME,
@@ -434,6 +442,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
@@ -454,10 +463,14 @@ export class MathPracsWebAppStack extends cdk.Stack {
         'cognito-idp:AdminCreateUser',
         'cognito-idp:AdminSetUserPassword',
         'cognito-idp:AdminInitiateAuth',
-        'cognito-idp:AdminRespondToAuthChallenge',
-        'cognito-idp:DescribeUserPoolClient'
+        'cognito-idp:AdminRespondToAuthChallenge'
       ],
       resources: [userPool.userPoolArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [userPoolClientSecretArn]
     }));
 
     verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
@@ -480,14 +493,19 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
     refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: [
-        'cognito-idp:AdminInitiateAuth',
-        'cognito-idp:DescribeUserPoolClient'
+        'cognito-idp:AdminInitiateAuth'
       ],
       resources: [userPool.userPoolArn]
+    }));
+
+    refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [userPoolClientSecretArn]
     }));
 
     refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
@@ -508,15 +526,13 @@ export class MathPracsWebAppStack extends cdk.Stack {
       reservedConcurrentExecutions: LOGOUT_LAMBDA_RESERVED_CONCURRENCY,
     });
 
-    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
     logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
     logoutLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: [
-        'cognito-idp:DescribeUserPoolClient'
-      ],
-      resources: [userPool.userPoolArn]
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [userPoolClientSecretArn]
     }));
 
     logoutLambda.addToRolePolicy(new iam.PolicyStatement({
