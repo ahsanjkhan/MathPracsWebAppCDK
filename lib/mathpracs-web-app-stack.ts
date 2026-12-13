@@ -1,8 +1,21 @@
 import * as cdk from 'aws-cdk-lib';
+import * as python from '@aws-cdk/aws-lambda-python-alpha';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
+import * as cognito from 'aws-cdk-lib/aws-cognito';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as cr from 'aws-cdk-lib/custom-resources';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
+import * as apigateway from 'aws-cdk-lib/aws-apigateway';
+import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
+import * as sns from 'aws-cdk-lib/aws-sns';
+import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
+import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatch_actions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import { Construct } from 'constructs';
 import {
   FRONTEND_BUCKET_NAME,
@@ -10,15 +23,185 @@ import {
   FRONTEND_DISTRIBUTION_ID,
   FRONTEND_DEPLOYMENT_ID,
   FRONTEND_DEPLOYMENT_SOURCE,
+  FRONTEND_CONFIG_FILE_NAME,
+  FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
+  FRONTEND_RESPONSE_HEADERS_POLICY_ID,
+  FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE,
+  FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
   CFN_OUTPUT_FRONTEND_URL_DESCRIPTION,
+  TWILIO_CREDENTIALS_SECRET_NAME,
+  TWILIO_CREDENTIALS_SECRET_ID,
+  LOGIN_ATTEMPTS_TABLE_NAME,
+  LOGIN_ATTEMPTS_TABLE_ID,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
+  USER_POOL_NAME,
+  USER_POOL_ID,
+  USER_POOL_FEATURE_PLAN,
+  USER_POOL_CLIENT_NAME,
+  USER_POOL_CLIENT_ID,
+  USER_POOL_CLIENT_SECRET_ARN_ATTRIBUTE,
+  USER_POOL_CLIENT_PUBLISH_SECRETS_IN_SECRETS_MANAGER_PROPERTY,
+  USER_POOL_CLIENT_ID_TOKEN_VALIDITY,
+  USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
+  USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
+  VERIFY_SERVICE_SETUP_LAMBDA_NAME,
+  VERIFY_SERVICE_SETUP_LAMBDA_ID,
+  VERIFY_SERVICE_SETUP_LAMBDA_RUNTIME,
+  VERIFY_SERVICE_SETUP_LAMBDA_ENTRY,
+  VERIFY_SERVICE_SETUP_LAMBDA_HANDLER,
+  VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT,
+  VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
+  VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  VERIFY_SERVICE_PROVIDER_ID,
+  VERIFY_SERVICE_ID,
+  VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME,
+  VERIFY_SERVICE_PROPERTY_CODE_LENGTH,
+  VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED,
+  VERIFY_SERVICE_FRIENDLY_NAME,
+  VERIFY_SERVICE_CODE_LENGTH,
+  VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED,
+  VERIFY_SERVICE_PROPERTY_RATE_LIMIT_UNIQUE_NAME,
+  VERIFY_SERVICE_PROPERTY_RATE_LIMIT_DESCRIPTION,
+  VERIFY_SERVICE_PROPERTY_RATE_LIMIT_MAX,
+  VERIFY_SERVICE_PROPERTY_RATE_LIMIT_INTERVAL_SECONDS,
+  VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME,
+  VERIFY_SERVICE_RATE_LIMIT_DESCRIPTION,
+  VERIFY_SERVICE_RATE_LIMIT_MAX,
+  VERIFY_SERVICE_RATE_LIMIT_INTERVAL,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_NAME,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_ID,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_ENTRY,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  CREATE_AUTH_CHALLENGE_LAMBDA_NAME,
+  CREATE_AUTH_CHALLENGE_LAMBDA_ID,
+  CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
+  CREATE_AUTH_CHALLENGE_LAMBDA_ENTRY,
+  CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER,
+  CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+  CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_NAME,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_ID,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_ENTRY,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
+  SEND_LOGIN_CODE_LAMBDA_NAME,
+  SEND_LOGIN_CODE_LAMBDA_ID,
+  SEND_LOGIN_CODE_LAMBDA_RUNTIME,
+  SEND_LOGIN_CODE_LAMBDA_ENTRY,
+  SEND_LOGIN_CODE_LAMBDA_HANDLER,
+  SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
+  SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+  VERIFY_LOGIN_CODE_LAMBDA_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
+  VERIFY_LOGIN_CODE_LAMBDA_ENTRY,
+  VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
+  VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
+  VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+  REFRESH_LOGIN_LAMBDA_NAME,
+  REFRESH_LOGIN_LAMBDA_ID,
+  REFRESH_LOGIN_LAMBDA_RUNTIME,
+  REFRESH_LOGIN_LAMBDA_ENTRY,
+  REFRESH_LOGIN_LAMBDA_HANDLER,
+  REFRESH_LOGIN_LAMBDA_TIMEOUT,
+  REFRESH_LOGIN_LAMBDA_MEMORY_SIZE,
+  LOGOUT_LAMBDA_NAME,
+  LOGOUT_LAMBDA_ID,
+  LOGOUT_LAMBDA_RUNTIME,
+  LOGOUT_LAMBDA_ENTRY,
+  LOGOUT_LAMBDA_HANDLER,
+  LOGOUT_LAMBDA_TIMEOUT,
+  LOGOUT_LAMBDA_MEMORY_SIZE,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
+  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
+  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
+  LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  WEB_APP_API_NAME,
+  WEB_APP_API_ID,
+  WEB_APP_API_DESCRIPTION,
+  WEB_APP_API_LOGIN_PATH,
+  WEB_APP_API_LOGIN_CODE_PATH,
+  WEB_APP_API_LOGIN_VERIFY_PATH,
+  WEB_APP_API_LOGIN_REFRESH_PATH,
+  WEB_APP_API_LOGOUT_PATH,
+  CFN_OUTPUT_API_URL_ID,
+  CFN_OUTPUT_API_URL_DESCRIPTION,
+  SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+  VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+  REFRESH_LOGIN_LAMBDA_RESERVED_CONCURRENCY,
+  LOGOUT_LAMBDA_RESERVED_CONCURRENCY,
+  WEB_APP_API_THROTTLING_RATE_LIMIT,
+  WEB_APP_API_THROTTLING_BURST_LIMIT,
+  WEB_APP_API_WEB_ACL_NAME,
+  WEB_APP_API_WEB_ACL_ID,
+  WEB_APP_API_WEB_ACL_ASSOCIATION_ID,
+  WEB_APP_API_WEB_ACL_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
+  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+  ALARM_NOTIFIER_LAMBDA_NAME,
+  ALARM_NOTIFIER_LAMBDA_ID,
+  ALARM_NOTIFIER_LAMBDA_RUNTIME,
+  ALARM_NOTIFIER_LAMBDA_ENTRY,
+  ALARM_NOTIFIER_LAMBDA_HANDLER,
+  ALARM_NOTIFIER_LAMBDA_TIMEOUT,
+  ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+  ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN,
+  ALARM_NOTIFIER_DLQ_NAME,
+  ALARM_NOTIFIER_DLQ_ID,
+  ALARM_NOTIFIER_DLQ_RETENTION_PERIOD,
+  ALARM_SNS_TOPIC_NAME,
+  ALARM_SNS_TOPIC_ID,
+  ALARM_NUMBER_LOCKED_ID,
+  ALARM_NUMBER_LOCKED_NAME,
+  ALARM_NUMBER_LOCKED_DESCRIPTION,
+  ALARM_NUMBER_LOCKED_PERIOD,
+  ALARM_NUMBER_LOCKED_THRESHOLD,
+  ALARM_CODE_REJECTED_SPIKE_ID,
+  ALARM_CODE_REJECTED_SPIKE_NAME,
+  ALARM_CODE_REJECTED_SPIKE_DESCRIPTION,
+  ALARM_CODE_REJECTED_SPIKE_PERIOD,
+  ALARM_CODE_REJECTED_SPIKE_THRESHOLD,
+  METRIC_CATEGORY_LOGIN_SECURITY,
+  METRIC_REASON_NUMBER_LOCKED,
+  METRIC_REASON_CODE_REJECTED,
+  METRICS_NAMESPACE,
 } from "../config/constants";
 
 export class MathPracsWebAppStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    // S3 Bucket for the frontend build (private, served only through CloudFront)
+    const discordSecretsArn = cdk.Fn.importValue('MathPracs-DiscordCredentials-Arn');
+    const studentsMetadataV2TableArn = cdk.Fn.importValue('MathPracs-StudentsMetadataV2Table-Arn');
+
+    const importedStudentsMetadataV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsMetadataV2TableName', studentsMetadataV2TableArn).tableName;
+
+    const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
+
     const frontendBucket = new s3.Bucket(this, FRONTEND_BUCKET_ID, {
       bucketName: `${FRONTEND_BUCKET_NAME}-${this.account}`,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -27,14 +210,39 @@ export class MathPracsWebAppStack extends cdk.Stack {
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
-    // CloudFront Distribution in front of the bucket
+    const api = new apigateway.RestApi(this, WEB_APP_API_ID, {
+      restApiName: WEB_APP_API_NAME,
+      description: WEB_APP_API_DESCRIPTION,
+      deployOptions: {
+        throttlingRateLimit: WEB_APP_API_THROTTLING_RATE_LIMIT,
+        throttlingBurstLimit: WEB_APP_API_THROTTLING_BURST_LIMIT,
+      },
+    });
+
+    const apiOrigin = `https://${api.restApiId}.execute-api.${this.region}.${this.urlSuffix}`;
+
+    const frontendResponseHeadersPolicy = new cloudfront.ResponseHeadersPolicy(this, FRONTEND_RESPONSE_HEADERS_POLICY_ID, {
+      responseHeadersPolicyName: FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
+      securityHeadersBehavior: {
+        contentSecurityPolicy: {
+          contentSecurityPolicy: [...FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES, `connect-src 'self' ${apiOrigin}`].join('; '),
+          override: true,
+        },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.SAMEORIGIN, override: true },
+        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
+        strictTransportSecurity: { accessControlMaxAge: FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE, override: true },
+        xssProtection: { protection: true, modeBlock: true, override: true },
+      },
+    });
+
     const frontendDistribution = new cloudfront.Distribution(this, FRONTEND_DISTRIBUTION_ID, {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        responseHeadersPolicy: frontendResponseHeadersPolicy,
       },
       defaultRootObject: 'index.html',
-      // Client-side routing: unknown paths fall back to the React entry point
       errorResponses: [403, 404].map((httpStatus) => ({
         httpStatus,
         responseHttpStatus: 200,
@@ -42,18 +250,414 @@ export class MathPracsWebAppStack extends cdk.Stack {
       })),
     });
 
-    // Upload the frontend build and invalidate the CloudFront cache
+    const frontendUrl = `https://${frontendDistribution.distributionDomainName}`;
+
     new s3deploy.BucketDeployment(this, FRONTEND_DEPLOYMENT_ID, {
       destinationBucket: frontendBucket,
-      sources: [s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE)],
+      sources: [
+        s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE),
+        s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { apiUrl: api.url }),
+      ],
       distribution: frontendDistribution,
       distributionPaths: ['/*'],
     });
 
-    // Outputs
+    const loginAttemptsTable = new dynamodb.Table(this, LOGIN_ATTEMPTS_TABLE_ID, {
+      tableName: LOGIN_ATTEMPTS_TABLE_NAME,
+      partitionKey: { name: 'phoneNumber', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const userPool = new cognito.UserPool(this, USER_POOL_ID, {
+      userPoolName: USER_POOL_NAME,
+      featurePlan: USER_POOL_FEATURE_PLAN,
+      selfSignUpEnabled: false,
+      signInAliases: { username: true },
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const userPoolClient = userPool.addClient(USER_POOL_CLIENT_ID, {
+      userPoolClientName: USER_POOL_CLIENT_NAME,
+      generateSecret: true,
+      authFlows: { custom: true },
+      disableOAuth: true,
+      writeAttributes: new cognito.ClientAttributes(),
+      idTokenValidity: USER_POOL_CLIENT_ID_TOKEN_VALIDITY,
+      accessTokenValidity: USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
+      refreshTokenValidity: USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
+    });
+
+    const cfnUserPoolClient = userPoolClient.node.defaultChild as cognito.CfnUserPoolClient;
+    cfnUserPoolClient.addPropertyOverride(USER_POOL_CLIENT_PUBLISH_SECRETS_IN_SECRETS_MANAGER_PROPERTY, true);
+    const userPoolClientSecretArn = cfnUserPoolClient.getAtt(USER_POOL_CLIENT_SECRET_ARN_ATTRIBUTE).toString();
+
+    const verifyServiceSetupLambda = new python.PythonFunction(this, VERIFY_SERVICE_SETUP_LAMBDA_ID, {
+      functionName: VERIFY_SERVICE_SETUP_LAMBDA_NAME,
+      runtime: VERIFY_SERVICE_SETUP_LAMBDA_RUNTIME,
+      entry: VERIFY_SERVICE_SETUP_LAMBDA_ENTRY,
+      handler: VERIFY_SERVICE_SETUP_LAMBDA_HANDLER,
+      timeout: VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT,
+      memorySize: VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
+    });
+
+    verifyServiceSetupLambda.addEnvironment(VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+
+    twilioCredentialsSecret.grantRead(verifyServiceSetupLambda);
+
+    verifyServiceSetupLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const verifyServiceProvider = new cr.Provider(this, VERIFY_SERVICE_PROVIDER_ID, {
+      onEventHandler: verifyServiceSetupLambda,
+    });
+
+    const verifyService = new cdk.CustomResource(this, VERIFY_SERVICE_ID, {
+      serviceToken: verifyServiceProvider.serviceToken,
+      properties: {
+        [VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME]: VERIFY_SERVICE_FRIENDLY_NAME,
+        [VERIFY_SERVICE_PROPERTY_CODE_LENGTH]: VERIFY_SERVICE_CODE_LENGTH,
+        [VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED]: VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED,
+        [VERIFY_SERVICE_PROPERTY_RATE_LIMIT_UNIQUE_NAME]: VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME,
+        [VERIFY_SERVICE_PROPERTY_RATE_LIMIT_DESCRIPTION]: VERIFY_SERVICE_RATE_LIMIT_DESCRIPTION,
+        [VERIFY_SERVICE_PROPERTY_RATE_LIMIT_MAX]: VERIFY_SERVICE_RATE_LIMIT_MAX,
+        [VERIFY_SERVICE_PROPERTY_RATE_LIMIT_INTERVAL_SECONDS]: VERIFY_SERVICE_RATE_LIMIT_INTERVAL.toSeconds(),
+      },
+    });
+
+    const defineAuthChallengeLambda = new python.PythonFunction(this, DEFINE_AUTH_CHALLENGE_LAMBDA_ID, {
+      functionName: DEFINE_AUTH_CHALLENGE_LAMBDA_NAME,
+      runtime: DEFINE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
+      entry: DEFINE_AUTH_CHALLENGE_LAMBDA_ENTRY,
+      handler: DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER,
+      timeout: DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+      memorySize: DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+    });
+
+    const createAuthChallengeLambda = new python.PythonFunction(this, CREATE_AUTH_CHALLENGE_LAMBDA_ID, {
+      functionName: CREATE_AUTH_CHALLENGE_LAMBDA_NAME,
+      runtime: CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
+      entry: CREATE_AUTH_CHALLENGE_LAMBDA_ENTRY,
+      handler: CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER,
+      timeout: CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+      memorySize: CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+    });
+
+    const verifyAuthChallengeLambda = new python.PythonFunction(this, VERIFY_AUTH_CHALLENGE_LAMBDA_ID, {
+      functionName: VERIFY_AUTH_CHALLENGE_LAMBDA_NAME,
+      runtime: VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME,
+      entry: VERIFY_AUTH_CHALLENGE_LAMBDA_ENTRY,
+      handler: VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
+      timeout: VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+      memorySize: VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+    });
+
+    verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+    verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
+
+    twilioCredentialsSecret.grantRead(verifyAuthChallengeLambda);
+
+    defineAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    createAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    verifyAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, defineAuthChallengeLambda);
+    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, createAuthChallengeLambda);
+    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, verifyAuthChallengeLambda);
+
+    const sendLoginCodeLambda = new python.PythonFunction(this, SEND_LOGIN_CODE_LAMBDA_ID, {
+      functionName: SEND_LOGIN_CODE_LAMBDA_NAME,
+      runtime: SEND_LOGIN_CODE_LAMBDA_RUNTIME,
+      entry: SEND_LOGIN_CODE_LAMBDA_ENTRY,
+      handler: SEND_LOGIN_CODE_LAMBDA_HANDLER,
+      timeout: SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
+      memorySize: SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+    });
+
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME, VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
+    sendLoginCodeLambda.addEnvironment(IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [loginAttemptsTable.tableArn]
+    }));
+
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
+      resources: [studentsMetadataV2TableArn]
+    }));
+
+    twilioCredentialsSecret.grantRead(sendLoginCodeLambda);
+
+    sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const verifyLoginCodeLambda = new python.PythonFunction(this, VERIFY_LOGIN_CODE_LAMBDA_ID, {
+      functionName: VERIFY_LOGIN_CODE_LAMBDA_NAME,
+      runtime: VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
+      entry: VERIFY_LOGIN_CODE_LAMBDA_ENTRY,
+      handler: VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
+      timeout: VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
+      memorySize: VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+    });
+
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
+    verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+      resources: [loginAttemptsTable.tableArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Scan', 'dynamodb:GetItem', 'dynamodb:Query'],
+      resources: [studentsMetadataV2TableArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: [
+        'cognito-idp:AdminGetUser',
+        'cognito-idp:AdminCreateUser',
+        'cognito-idp:AdminSetUserPassword',
+        'cognito-idp:AdminInitiateAuth',
+        'cognito-idp:AdminRespondToAuthChallenge'
+      ],
+      resources: [userPool.userPoolArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [userPoolClientSecretArn]
+    }));
+
+    verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const refreshLoginLambda = new python.PythonFunction(this, REFRESH_LOGIN_LAMBDA_ID, {
+      functionName: REFRESH_LOGIN_LAMBDA_NAME,
+      runtime: REFRESH_LOGIN_LAMBDA_RUNTIME,
+      entry: REFRESH_LOGIN_LAMBDA_ENTRY,
+      handler: REFRESH_LOGIN_LAMBDA_HANDLER,
+      timeout: REFRESH_LOGIN_LAMBDA_TIMEOUT,
+      memorySize: REFRESH_LOGIN_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: REFRESH_LOGIN_LAMBDA_RESERVED_CONCURRENCY,
+    });
+
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
+    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+
+    refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: [
+        'cognito-idp:AdminInitiateAuth'
+      ],
+      resources: [userPool.userPoolArn]
+    }));
+
+    refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [userPoolClientSecretArn]
+    }));
+
+    refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const logoutLambda = new python.PythonFunction(this, LOGOUT_LAMBDA_ID, {
+      functionName: LOGOUT_LAMBDA_NAME,
+      runtime: LOGOUT_LAMBDA_RUNTIME,
+      entry: LOGOUT_LAMBDA_ENTRY,
+      handler: LOGOUT_LAMBDA_HANDLER,
+      timeout: LOGOUT_LAMBDA_TIMEOUT,
+      memorySize: LOGOUT_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: LOGOUT_LAMBDA_RESERVED_CONCURRENCY,
+    });
+
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
+    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+
+    logoutLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [userPoolClientSecretArn]
+    }));
+
+    logoutLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const apiCorsPreflightOptions: apigateway.CorsOptions = {
+      allowOrigins: [frontendUrl],
+      allowMethods: ['POST'],
+      allowHeaders: ['Content-Type'],
+    };
+
+    const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions });
+    loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeLambda));
+    loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
+    loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
+    api.root.addResource(WEB_APP_API_LOGOUT_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions }).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
+
+    const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
+      name: WEB_APP_API_WEB_ACL_NAME,
+      scope: 'REGIONAL',
+      defaultAction: { allow: {} },
+      visibilityConfig: {
+        cloudWatchMetricsEnabled: true,
+        metricName: WEB_APP_API_WEB_ACL_METRIC_NAME,
+        sampledRequestsEnabled: true,
+      },
+      rules: [
+        {
+          name: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME,
+          priority: 0,
+          action: { block: {} },
+          statement: {
+            rateBasedStatement: {
+              aggregateKeyType: 'IP',
+              limit: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
+              evaluationWindowSec: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+      ],
+    });
+
+    new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
+      resourceArn: api.deploymentStage.stageArn,
+      webAclArn: apiWebAcl.attrArn,
+    });
+
+    const alarmTopic = new sns.Topic(this, ALARM_SNS_TOPIC_ID, {
+      topicName: ALARM_SNS_TOPIC_NAME,
+    });
+
+    const alarmNotifierLambda = new python.PythonFunction(this, ALARM_NOTIFIER_LAMBDA_ID, {
+      functionName: ALARM_NOTIFIER_LAMBDA_NAME,
+      runtime: ALARM_NOTIFIER_LAMBDA_RUNTIME,
+      entry: ALARM_NOTIFIER_LAMBDA_ENTRY,
+      handler: ALARM_NOTIFIER_LAMBDA_HANDLER,
+      timeout: ALARM_NOTIFIER_LAMBDA_TIMEOUT,
+      memorySize: ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+    });
+
+    alarmNotifierLambda.addEnvironment(ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN, discordSecretsArn);
+
+    alarmNotifierLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [discordSecretsArn]
+    }));
+
+    const alarmNotifierDlq = new sqs.Queue(this, ALARM_NOTIFIER_DLQ_ID, {
+      queueName: ALARM_NOTIFIER_DLQ_NAME,
+      retentionPeriod: ALARM_NOTIFIER_DLQ_RETENTION_PERIOD,
+    });
+
+    alarmTopic.addSubscription(new sns_subscriptions.LambdaSubscription(alarmNotifierLambda, {
+      deadLetterQueue: alarmNotifierDlq,
+    }));
+
+    const numberLockedAlarm = new cloudwatch.Alarm(this, ALARM_NUMBER_LOCKED_ID, {
+      alarmName: ALARM_NUMBER_LOCKED_NAME,
+      alarmDescription: ALARM_NUMBER_LOCKED_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_CATEGORY_LOGIN_SECURITY,
+        dimensionsMap: { Reason: METRIC_REASON_NUMBER_LOCKED },
+        statistic: 'Sum',
+        period: ALARM_NUMBER_LOCKED_PERIOD,
+      }),
+      threshold: ALARM_NUMBER_LOCKED_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    numberLockedAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    const codeRejectedSpikeAlarm = new cloudwatch.Alarm(this, ALARM_CODE_REJECTED_SPIKE_ID, {
+      alarmName: ALARM_CODE_REJECTED_SPIKE_NAME,
+      alarmDescription: ALARM_CODE_REJECTED_SPIKE_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_CATEGORY_LOGIN_SECURITY,
+        dimensionsMap: { Reason: METRIC_REASON_CODE_REJECTED },
+        statistic: 'Sum',
+        period: ALARM_CODE_REJECTED_SPIKE_PERIOD,
+      }),
+      threshold: ALARM_CODE_REJECTED_SPIKE_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    codeRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
-      value: `https://${frontendDistribution.distributionDomainName}`,
+      value: frontendUrl,
       description: CFN_OUTPUT_FRONTEND_URL_DESCRIPTION
+    });
+
+    new cdk.CfnOutput(this, CFN_OUTPUT_API_URL_ID, {
+      value: api.url,
+      description: CFN_OUTPUT_API_URL_DESCRIPTION
     });
   }
 }

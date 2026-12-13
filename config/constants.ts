@@ -1,3 +1,7 @@
+import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as cdk from "aws-cdk-lib";
+import * as cognito from "aws-cdk-lib/aws-cognito";
+
 export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
 export const FRONTEND_BUCKET_ID = 'FrontendBucket';
 
@@ -5,6 +9,205 @@ export const FRONTEND_DISTRIBUTION_ID = 'FrontendDistribution';
 
 export const FRONTEND_DEPLOYMENT_ID = 'FrontendDeployment';
 export const FRONTEND_DEPLOYMENT_SOURCE = '../MathPracsWebApp/frontend/dist';
+export const FRONTEND_CONFIG_FILE_NAME = 'config.json';
+
+export const FRONTEND_RESPONSE_HEADERS_POLICY_NAME = 'mathpracs-web-app-frontend-security-headers';
+export const FRONTEND_RESPONSE_HEADERS_POLICY_ID = 'FrontendResponseHeadersPolicy';
+export const FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE = cdk.Duration.days(365);
+export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data:",
+  "frame-ancestors 'self'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+];
 
 export const CFN_OUTPUT_FRONTEND_URL_ID = 'FrontendUrl';
 export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'CloudFront URL for the web app';
+
+export const TWILIO_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-twilio-credentials';
+export const TWILIO_CREDENTIALS_SECRET_ID = 'TwilioCredentialsSecret';
+
+export const LOGIN_ATTEMPTS_TABLE_NAME = 'mathpracs-web-app-login-attempts';
+export const LOGIN_ATTEMPTS_TABLE_ID = 'LoginAttemptsTable';
+
+export const USER_POOL_NAME = 'mathpracs-web-app-users';
+export const USER_POOL_ID = 'UserPool';
+export const USER_POOL_FEATURE_PLAN = cognito.FeaturePlan.LITE;
+
+export const USER_POOL_CLIENT_NAME = 'mathpracs-web-app-client';
+export const USER_POOL_CLIENT_ID = 'UserPoolClient';
+export const USER_POOL_CLIENT_SECRET_ARN_ATTRIBUTE = 'ClientSecretArn';
+export const USER_POOL_CLIENT_PUBLISH_SECRETS_IN_SECRETS_MANAGER_PROPERTY = 'PublishSecretsInAWSSecretsManager';
+export const USER_POOL_CLIENT_ID_TOKEN_VALIDITY = cdk.Duration.hours(1);
+export const USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY = cdk.Duration.hours(1);
+export const USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY = cdk.Duration.days(14);
+
+export const VERIFY_SERVICE_SETUP_LAMBDA_NAME = 'mathpracs-web-app-verify-service-setup';
+export const VERIFY_SERVICE_SETUP_LAMBDA_ID = 'VerifyServiceSetupFunction';
+export const VERIFY_SERVICE_SETUP_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const VERIFY_SERVICE_SETUP_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify_service_setup';
+export const VERIFY_SERVICE_SETUP_LAMBDA_HANDLER = 'lambda_handler';
+export const VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT = cdk.Duration.minutes(1);
+export const VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME = 'TWILIO_CREDENTIALS_SECRET_NAME';
+
+export const VERIFY_SERVICE_PROVIDER_ID = 'VerifyServiceProvider';
+
+export const VERIFY_SERVICE_ID = 'VerifyService';
+export const VERIFY_SERVICE_PROPERTY_FRIENDLY_NAME = 'FriendlyName';
+export const VERIFY_SERVICE_PROPERTY_CODE_LENGTH = 'CodeLength';
+export const VERIFY_SERVICE_PROPERTY_DO_NOT_SHARE_WARNING_ENABLED = 'DoNotShareWarningEnabled';
+export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_UNIQUE_NAME = 'RateLimitUniqueName';
+export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_DESCRIPTION = 'RateLimitDescription';
+export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_MAX = 'RateLimitMax';
+export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_INTERVAL_SECONDS = 'RateLimitIntervalSeconds';
+export const VERIFY_SERVICE_FRIENDLY_NAME = 'MathPracs';
+export const VERIFY_SERVICE_CODE_LENGTH = 6;
+export const VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED = true;
+export const VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME = 'phone_number';
+export const VERIFY_SERVICE_RATE_LIMIT_DESCRIPTION = 'Login codes sent per phone number';
+export const VERIFY_SERVICE_RATE_LIMIT_MAX = 10;
+export const VERIFY_SERVICE_RATE_LIMIT_INTERVAL = cdk.Duration.days(1);
+
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-define-auth-challenge';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_ID = 'DefineAuthChallengeFunction';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/define_auth_challenge';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER = 'lambda_handler';
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT = cdk.Duration.seconds(5);
+export const DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
+
+export const CREATE_AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-create-auth-challenge';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_ID = 'CreateAuthChallengeFunction';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const CREATE_AUTH_CHALLENGE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/create_auth_challenge';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER = 'lambda_handler';
+export const CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT = cdk.Duration.seconds(5);
+export const CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
+
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-verify-auth-challenge';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ID = 'VerifyAuthChallengeFunction';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify_auth_challenge';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER = 'lambda_handler';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT = cdk.Duration.seconds(5);
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME = 'TWILIO_CREDENTIALS_SECRET_NAME';
+export const VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID = 'VERIFY_SERVICE_SID';
+
+export const SEND_LOGIN_CODE_LAMBDA_NAME = 'mathpracs-web-app-send-login-code';
+export const SEND_LOGIN_CODE_LAMBDA_ID = 'SendLoginCodeFunction';
+export const SEND_LOGIN_CODE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const SEND_LOGIN_CODE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/send_login_code';
+export const SEND_LOGIN_CODE_LAMBDA_HANDLER = 'lambda_handler';
+export const SEND_LOGIN_CODE_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE = 256;
+export const SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY = 10;
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME = 'TWILIO_CREDENTIALS_SECRET_NAME';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID = 'VERIFY_SERVICE_SID';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME = 'VERIFY_RATE_LIMIT_UNIQUE_NAME';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME = 'LOGIN_ATTEMPTS_TABLE_NAME';
+export const IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
+
+export const VERIFY_LOGIN_CODE_LAMBDA_NAME = 'mathpracs-web-app-verify-login-code';
+export const VERIFY_LOGIN_CODE_LAMBDA_ID = 'VerifyLoginCodeFunction';
+export const VERIFY_LOGIN_CODE_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const VERIFY_LOGIN_CODE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify_login_code';
+export const VERIFY_LOGIN_CODE_LAMBDA_HANDLER = 'lambda_handler';
+export const VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY = 10;
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID = 'USER_POOL_ID';
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_ID';
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN = 'USER_POOL_CLIENT_SECRET_ARN';
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+export const VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME = 'LOGIN_ATTEMPTS_TABLE_NAME';
+export const IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
+
+export const REFRESH_LOGIN_LAMBDA_NAME = 'mathpracs-web-app-refresh-login';
+export const REFRESH_LOGIN_LAMBDA_ID = 'RefreshLoginFunction';
+export const REFRESH_LOGIN_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const REFRESH_LOGIN_LAMBDA_ENTRY = '../MathPracsWebApp/backend/refresh_login';
+export const REFRESH_LOGIN_LAMBDA_HANDLER = 'lambda_handler';
+export const REFRESH_LOGIN_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const REFRESH_LOGIN_LAMBDA_MEMORY_SIZE = 256;
+export const REFRESH_LOGIN_LAMBDA_RESERVED_CONCURRENCY = 10;
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID = 'USER_POOL_ID';
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_ID';
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN = 'USER_POOL_CLIENT_SECRET_ARN';
+export const REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+
+export const LOGOUT_LAMBDA_NAME = 'mathpracs-web-app-logout';
+export const LOGOUT_LAMBDA_ID = 'LogoutFunction';
+export const LOGOUT_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const LOGOUT_LAMBDA_ENTRY = '../MathPracsWebApp/backend/logout';
+export const LOGOUT_LAMBDA_HANDLER = 'lambda_handler';
+export const LOGOUT_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const LOGOUT_LAMBDA_MEMORY_SIZE = 256;
+export const LOGOUT_LAMBDA_RESERVED_CONCURRENCY = 10;
+export const LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_ID';
+export const LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN = 'USER_POOL_CLIENT_SECRET_ARN';
+export const LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+
+export const WEB_APP_API_NAME = 'MathPracs Web App API';
+export const WEB_APP_API_ID = 'WebAppApi';
+export const WEB_APP_API_DESCRIPTION = 'API for the MathPracs web app';
+export const WEB_APP_API_THROTTLING_RATE_LIMIT = 10;
+export const WEB_APP_API_THROTTLING_BURST_LIMIT = 20;
+export const WEB_APP_API_LOGIN_PATH = 'login';
+export const WEB_APP_API_LOGIN_CODE_PATH = 'code';
+export const WEB_APP_API_LOGIN_VERIFY_PATH = 'verify';
+export const WEB_APP_API_LOGIN_REFRESH_PATH = 'refresh';
+export const WEB_APP_API_LOGOUT_PATH = 'logout';
+
+export const WEB_APP_API_WEB_ACL_NAME = 'mathpracs-web-app-api-web-acl';
+export const WEB_APP_API_WEB_ACL_ID = 'WebAppApiWebAcl';
+export const WEB_APP_API_WEB_ACL_ASSOCIATION_ID = 'WebAppApiWebAclAssociation';
+export const WEB_APP_API_WEB_ACL_METRIC_NAME = 'MathPracsWebAppApiWebAcl';
+export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME = 'mathpracs-web-app-api-ip-rate-limit';
+export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME = 'MathPracsWebAppApiIpRateLimit';
+export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT = 50;
+export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS = 300;
+
+export const CFN_OUTPUT_API_URL_ID = 'ApiUrl';
+export const CFN_OUTPUT_API_URL_DESCRIPTION = 'API Gateway URL for the web app';
+
+export const ALARM_NOTIFIER_LAMBDA_NAME = 'mathpracs-web-app-alarm-notifier';
+export const ALARM_NOTIFIER_LAMBDA_ID = 'AlarmNotifierFunction';
+export const ALARM_NOTIFIER_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const ALARM_NOTIFIER_LAMBDA_ENTRY = '../MathPracsWebApp/backend/alarm_notifier';
+export const ALARM_NOTIFIER_LAMBDA_HANDLER = 'lambda_handler';
+export const ALARM_NOTIFIER_LAMBDA_TIMEOUT = cdk.Duration.seconds(30);
+export const ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE = 128;
+export const ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN = 'DISCORD_SECRETS_ARN';
+
+export const ALARM_NOTIFIER_DLQ_NAME = 'mathpracs-web-app-alarm-notifier-dlq';
+export const ALARM_NOTIFIER_DLQ_ID = 'AlarmNotifierDLQ';
+export const ALARM_NOTIFIER_DLQ_RETENTION_PERIOD = cdk.Duration.days(14);
+
+export const ALARM_SNS_TOPIC_NAME = 'mathpracs-web-app-alarms';
+export const ALARM_SNS_TOPIC_ID = 'WebAppAlarmTopic';
+
+export const ALARM_NUMBER_LOCKED_ID = 'NumberLockedAlarm';
+export const ALARM_NUMBER_LOCKED_NAME = 'mathpracs-web-app-number-locked';
+export const ALARM_NUMBER_LOCKED_DESCRIPTION = 'Web App: a phone number was locked after too many incorrect login codes';
+export const ALARM_NUMBER_LOCKED_PERIOD = cdk.Duration.minutes(1);
+export const ALARM_NUMBER_LOCKED_THRESHOLD = 1;
+
+export const ALARM_CODE_REJECTED_SPIKE_ID = 'CodeRejectedSpikeAlarm';
+export const ALARM_CODE_REJECTED_SPIKE_NAME = 'mathpracs-web-app-code-rejected-spike';
+export const ALARM_CODE_REJECTED_SPIKE_DESCRIPTION = 'Web App: more than 20 incorrect login codes in an hour';
+export const ALARM_CODE_REJECTED_SPIKE_PERIOD = cdk.Duration.hours(1);
+export const ALARM_CODE_REJECTED_SPIKE_THRESHOLD = 20;
+
+export const METRIC_CATEGORY_LOGIN_SECURITY = 'LoginSecurity';
+export const METRIC_REASON_NUMBER_LOCKED = 'NumberLocked';
+export const METRIC_REASON_CODE_REJECTED = 'CodeRejected';
+
+export const METRICS_NAMESPACE = 'MathPracs/WebApp';
