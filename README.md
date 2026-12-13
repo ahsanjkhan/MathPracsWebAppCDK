@@ -92,6 +92,17 @@ aws dynamodb delete-item --table-name mathpracs-web-app-login-attempts \
   --key '{"phoneNumber": {"S": "<PHONE_NUMBER>"}}'
 ```
 
+#### Signing Out A Removed Phone Number
+
+Removing a phone number from StudentsMetadataV2 stops new logins, but a parent who is already logged in can stay logged in for up to 14 days. To end their sessions right away (with that stage's account creds exported), sign them out everywhere, using the number in StudentsMetadataV2 format. Their open page stops working within an hour.
+
+```bash
+USER_POOL_ID=$(aws cognito-idp list-user-pools --max-results 60 \
+  --query "UserPools[?Name=='mathpracs-web-app-users'].Id" --output text)
+aws cognito-idp admin-user-global-sign-out --user-pool-id "$USER_POOL_ID" \
+  --username <PHONE_NUMBER>
+```
+
 ### Useful Commands
 
 - `CDK_DOCKER=finch npx cdk diff` - Compare deployed stack with current state
