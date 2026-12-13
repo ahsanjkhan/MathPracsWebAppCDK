@@ -78,6 +78,8 @@ import {
   DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER,
   DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
   DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
+  DEFINE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
   CREATE_AUTH_CHALLENGE_LAMBDA_NAME,
   CREATE_AUTH_CHALLENGE_LAMBDA_ID,
   CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
@@ -85,6 +87,8 @@ import {
   CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER,
   CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
   CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  CREATE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
+  CREATE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
   VERIFY_AUTH_CHALLENGE_LAMBDA_NAME,
   VERIFY_AUTH_CHALLENGE_LAMBDA_ID,
   VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME,
@@ -92,6 +96,8 @@ import {
   VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
   VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
   VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
+  VERIFY_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
   VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
   VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_NAME,
@@ -101,6 +107,8 @@ import {
   SEND_LOGIN_CODE_LAMBDA_HANDLER,
   SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
   SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+  SEND_LOGIN_CODE_LAMBDA_ALIAS_NAME,
+  SEND_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
   VERIFY_LOGIN_CODE_LAMBDA_NAME,
   VERIFY_LOGIN_CODE_LAMBDA_ID,
   VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
@@ -108,6 +116,8 @@ import {
   VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
   VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
   VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+  VERIFY_LOGIN_CODE_LAMBDA_ALIAS_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
   REFRESH_LOGIN_LAMBDA_NAME,
   REFRESH_LOGIN_LAMBDA_ID,
   REFRESH_LOGIN_LAMBDA_RUNTIME,
@@ -339,6 +349,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
     });
 
+    const defineAuthChallengeAlias = defineAuthChallengeLambda.addAlias(DEFINE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
+      provisionedConcurrentExecutions: DEFINE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
+    });
+
     const createAuthChallengeLambda = new python.PythonFunction(this, CREATE_AUTH_CHALLENGE_LAMBDA_ID, {
       functionName: CREATE_AUTH_CHALLENGE_LAMBDA_NAME,
       runtime: CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
@@ -348,6 +362,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
     });
 
+    const createAuthChallengeAlias = createAuthChallengeLambda.addAlias(CREATE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
+      provisionedConcurrentExecutions: CREATE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
+    });
+
     const verifyAuthChallengeLambda = new python.PythonFunction(this, VERIFY_AUTH_CHALLENGE_LAMBDA_ID, {
       functionName: VERIFY_AUTH_CHALLENGE_LAMBDA_NAME,
       runtime: VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME,
@@ -355,6 +373,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
       timeout: VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
       memorySize: VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+    });
+
+    const verifyAuthChallengeAlias = verifyAuthChallengeLambda.addAlias(VERIFY_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
+      provisionedConcurrentExecutions: VERIFY_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
     });
 
     verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
@@ -386,9 +408,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
       }
     }));
 
-    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, defineAuthChallengeLambda);
-    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, createAuthChallengeLambda);
-    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, verifyAuthChallengeLambda);
+    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, defineAuthChallengeAlias);
+    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, createAuthChallengeAlias);
+    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, verifyAuthChallengeAlias);
 
     const sendLoginCodeLambda = new python.PythonFunction(this, SEND_LOGIN_CODE_LAMBDA_ID, {
       functionName: SEND_LOGIN_CODE_LAMBDA_NAME,
@@ -398,6 +420,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       timeout: SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
       memorySize: SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
       reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+    });
+
+    const sendLoginCodeAlias = sendLoginCodeLambda.addAlias(SEND_LOGIN_CODE_LAMBDA_ALIAS_NAME, {
+      provisionedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
     });
 
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
@@ -435,6 +461,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
       timeout: VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
       memorySize: VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
       reservedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+    });
+
+    const verifyLoginCodeAlias = verifyLoginCodeLambda.addAlias(VERIFY_LOGIN_CODE_LAMBDA_ALIAS_NAME, {
+      provisionedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
     });
 
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
@@ -547,8 +577,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
     };
 
     const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions });
-    loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeLambda));
-    loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
+    loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeAlias));
+    loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeAlias));
     loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
     api.root.addResource(WEB_APP_API_LOGOUT_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions }).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
 
