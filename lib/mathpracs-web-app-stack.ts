@@ -277,6 +277,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
       userPoolClientName: USER_POOL_CLIENT_NAME,
       generateSecret: true,
       authFlows: { custom: true },
+      disableOAuth: true,
+      writeAttributes: new cognito.ClientAttributes(),
       idTokenValidity: USER_POOL_CLIENT_ID_TOKEN_VALIDITY,
       accessTokenValidity: USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY,
       refreshTokenValidity: USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY,
