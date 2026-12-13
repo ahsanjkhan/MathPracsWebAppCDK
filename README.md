@@ -14,7 +14,7 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 4. AWS CloudFront Distribution serving the frontend, with a security headers policy including a Content-Security-Policy that only allows calls to this stage's API
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with custom authentication challenge Lambda triggers (define, create, verify). The App Client secret is managed by Cognito in AWS Secrets Manager and rotated every 7 days. OAuth is disabled on the App Client and users cannot edit their own profile attributes
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource, with a rate limit of 10 login codes per phone number per day
-7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), callable only from the CloudFront frontend, with stage throttling and reserved concurrency on its Lambdas
+7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), with CORS allowing only the CloudFront frontend in browsers, stage throttling, and reserved concurrency on its Lambdas
 8. AWS WAF web ACL on the API with a per-IP rate limit
 9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
 10. AWS CloudWatch Alarms (a phone number got locked; more than 20 incorrect login codes in an hour) that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord
