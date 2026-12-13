@@ -69,7 +69,14 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
      --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
    ```
 
-6. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
+6. **Connect GitHub to the pipeline account** (with pipeline/prod account creds exported). Done once per pipeline account and shared by every MathPracs pipeline, so skip it if `/mathpracs/github-connection-arn` already exists:
+   - AWS Console → **Developer Tools → Settings → Connections → Create connection** → GitHub, name it `MathPracs-GitHub-Connection`, and install the AWS Connector for GitHub app with access to the MathPracs repos. Wait until its status is **Available**.
+   - Store its ARN where the pipeline stacks read it:
+     ```bash
+     aws ssm put-parameter --name /mathpracs/github-connection-arn --type String --value <CONNECTION_ARN>
+     ```
+
+7. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
    ```bash
    (cd ../MathPracsWebApp/frontend && npm install && npm run build)
    npm install
