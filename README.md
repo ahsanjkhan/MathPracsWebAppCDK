@@ -10,8 +10,8 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 
 1. AWS CodePipeline to manage automatic deployments (Beta then Prod) whenever a commit is pushed to GitHub.
 2. Frontend (React + Mantine) and AWS Lambda Functions - https://github.com/ahsanjkhan/MathPracsWebApp
-3. AWS S3 Bucket holding the frontend build and a `config.json` with that stage's API URL
-4. AWS CloudFront Distribution serving the frontend, with a security headers policy including a Content-Security-Policy that only allows calls to this stage's API
+3. AWS S3 Bucket holding the frontend build and a `config.json` with that stage's API URL and Cloudflare Turnstile site key
+4. AWS CloudFront Distribution serving the frontend, with a security headers policy including a Content-Security-Policy that only allows calls to this stage's API, plus Cloudflare Turnstile's script and frame
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with one Lambda handling all three custom authentication challenge triggers (define, create, verify). The App Client secret is managed by Cognito in AWS Secrets Manager and rotated every 7 days. OAuth is disabled on the App Client and users can only edit their own `locale` attribute, which the app does not use (Cognito treats an empty list as "all attributes writable", so one unused attribute is the minimum)
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource, with a rate limit of 10 login codes per phone number per day
 7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), with CORS allowing only the CloudFront frontend in browsers, stage throttling, and reserved concurrency on its Lambdas. The three Lambdas on the login path (send login code, verify login code, and the Cognito challenge trigger Lambda) are each invoked every minute by an AWS EventBridge rule with a `{"warmup": true}` event to keep them warm (a much cheaper alternative to provisioned concurrency, without its guarantee)
@@ -19,11 +19,12 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
 10. AWS CloudWatch Alarms (a phone number got locked; more than 20 incorrect login codes in an hour) that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord
 11. A manually created AWS SecretsManager secret (`mathpracs-web-app-twilio-credentials`) holding a Twilio Restricted API key that can only use Twilio Verify, one key per stage
-12. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table, Discord Secrets)
+12. Cloudflare Turnstile bot check on the login page, one widget per stage. The send login code Lambda checks the token with Cloudflare before texting a code, using the secret key from a manually created AWS SecretsManager secret (`mathpracs-web-app-turnstile-credentials`); the public site keys are in `config/constants.ts`
+13. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table, Discord Secrets)
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS EventBridge, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API.
+AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS EventBridge, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API, Cloudflare Turnstile.
 
 ### Multi-Account Pipeline
 
@@ -62,21 +63,33 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
      --secret-string '{"twilioAccountSid":"<AC...>","twilioApiKeySid":"<SK...>","twilioApiKeySecret":"<KEY_SECRET>"}'
    ```
 
-5. **Bootstrap CDK in the new account** (with new account creds exported):
+5. **Create a Cloudflare Turnstile widget for this stage and store its secret key** (with new account creds exported). Beta and prod share one Cloudflare account (signed up with mathpracstutoring@gmail.com), but each stage gets its own widget so either can be rotated alone. The secret must exist before the first deploy, because login codes are not sent without it:
+   1. In the Cloudflare dashboard, go to **Turnstile → Add widget**.
+   2. Name it `mathpracs-web-app-beta` or `mathpracs-web-app-prod`, and add that stage's hostnames: its CloudFront address and its custom domain (`beta.app.mathpracs.com` or `app.mathpracs.com`).
+   3. Set **Widget mode** to **Managed** and leave **Pre-clearance** off, then click **Create**.
+   4. Store the **Secret Key** (it asks for the key without showing it):
+      ```bash
+      read -s "TS_SECRET?Turnstile secret key: " && aws secretsmanager create-secret --name mathpracs-web-app-turnstile-credentials \
+        --description "Cloudflare Turnstile secret key for the web app login page" \
+        --secret-string "{\"turnstileSecretKey\":\"$TS_SECRET\"}" --query Name --output text; unset TS_SECRET
+      ```
+   5. Add the **Site Key** (public) for this account ID to `TURNSTILE_SITE_KEYS_BY_ACCOUNT` in `config/constants.ts`.
+
+6. **Bootstrap CDK in the new account** (with new account creds exported):
    ```bash
    npx cdk bootstrap aws://<NEW_ACCOUNT_ID>/us-east-1 \
      --trust <PIPELINE_ACCOUNT_ID> \
      --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
    ```
 
-6. **Connect GitHub to the pipeline account** (with pipeline/prod account creds exported). Done once per pipeline account and shared by every MathPracs pipeline, so skip it if `/mathpracs/github-connection-arn` already exists:
+7. **Connect GitHub to the pipeline account** (with pipeline/prod account creds exported). Done once per pipeline account and shared by every MathPracs pipeline, so skip it if `/mathpracs/github-connection-arn` already exists:
    - AWS Console → **Developer Tools → Settings → Connections → Create connection** → GitHub, name it `MathPracs-GitHub-Connection`, and install the AWS Connector for GitHub app with access to the MathPracs repos. Wait until its status is **Available**.
    - Store its ARN where the pipeline stacks read it:
      ```bash
      aws ssm put-parameter --name /mathpracs/github-connection-arn --type String --value <CONNECTION_ARN>
      ```
 
-7. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
+8. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
    ```bash
    (cd ../MathPracsWebApp/frontend && npm install && npm run build)
    npm install
@@ -158,6 +171,17 @@ Do this if a key may have leaked, or to rotate it routinely (with that stage's a
    ```
 3. Send a login code on that stage's web app to confirm it works.
 4. Delete the old key in the Twilio Console (**Account → API keys & tokens**).
+
+#### Rotating The Turnstile Secret Key
+
+Do this if the key may have leaked (with that stage's account creds exported). The send login code Lambda reads the secret on every call, so the new key is used immediately:
+1. In the Cloudflare dashboard, go to **Turnstile**, open that stage's widget, and click **Rotate Secret Key**.
+2. Put the new key in the secret:
+   ```bash
+   read -s "TS_SECRET?New Turnstile secret key: " && aws secretsmanager put-secret-value --secret-id mathpracs-web-app-turnstile-credentials \
+     --secret-string "{\"turnstileSecretKey\":\"$TS_SECRET\"}" --query VersionId --output text; unset TS_SECRET
+   ```
+3. Send a login code on that stage's web app to confirm it works.
 
 ### Useful Commands
 

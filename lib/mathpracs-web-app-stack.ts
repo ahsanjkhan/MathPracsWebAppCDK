@@ -123,6 +123,10 @@ import {
   LOGOUT_LAMBDA_TIMEOUT,
   LOGOUT_LAMBDA_MEMORY_SIZE,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TURNSTILE_CREDENTIALS_SECRET_NAME,
+  TURNSTILE_CREDENTIALS_SECRET_NAME,
+  TURNSTILE_CREDENTIALS_SECRET_ID,
+  TURNSTILE_SITE_KEYS_BY_ACCOUNT,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
@@ -213,6 +217,13 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
 
+    const turnstileCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TURNSTILE_CREDENTIALS_SECRET_ID, TURNSTILE_CREDENTIALS_SECRET_NAME);
+
+    const turnstileSiteKey = TURNSTILE_SITE_KEYS_BY_ACCOUNT[this.account];
+    if (!turnstileSiteKey) {
+      throw new Error(`No Turnstile site key for account ${this.account}`);
+    }
+
     const frontendBucket = new s3.Bucket(this, FRONTEND_BUCKET_ID, {
       bucketName: `${FRONTEND_BUCKET_NAME}-${this.account}`,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -267,7 +278,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       destinationBucket: frontendBucket,
       sources: [
         s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE),
-        s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { apiUrl: api.url }),
+        s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { apiUrl: api.url, turnstileSiteKey }),
       ],
       distribution: frontendDistribution,
       distributionPaths: ['/*'],
@@ -398,6 +409,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     }));
 
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TURNSTILE_CREDENTIALS_SECRET_NAME, TURNSTILE_CREDENTIALS_SECRET_NAME);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME, VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
@@ -415,6 +427,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     }));
 
     twilioCredentialsSecret.grantRead(sendLoginCodeLambda);
+    turnstileCredentialsSecret.grantRead(sendLoginCodeLambda);
 
     sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['cloudwatch:PutMetricData'],
