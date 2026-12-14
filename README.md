@@ -95,7 +95,21 @@ This stack imports shared resources from [MathPracs-TutoringManagement-CDK](http
 
 #### Post-Deploy: Discord Alarms Channel
 
-Create a `#web-app-alarms` Discord channel and add its ID to the shared Discord secret (`tutoring-api/discord-credentials-cdk`, from MathPracs-TutoringManagement-CDK) under the key `web_app_alarms_channel_id`, in each account. The alarm notifier Lambda posts there.
+The alarm notifier Lambda posts to a `#web-app` Discord channel whose ID it reads from the shared Discord secret (`tutoring-api/discord-credentials-cdk`, from MathPracs-TutoringManagement-CDK). Beta posts to the `MathPracs-DEV HQ` server and Prod to `MathPracs HQ`. Do this once per account (with that account's creds exported):
+1. In that account's Discord server, create a text channel named `#web-app` under the **Dev Discussions** category, next to the other projects' alarm channels.
+2. Copy its channel ID: in Discord, turn on **User Settings → Advanced → Developer Mode**, then right-click the channel and click **Copy Channel ID**.
+3. Add it to the secret under the key `web_app_alarms_channel_id`. `put-secret-value` replaces the whole secret, so this reads the secret, adds only the new key, and writes it back without printing it:
+   ```bash
+   aws secretsmanager get-secret-value --secret-id tutoring-api/discord-credentials-cdk --query SecretString --output text \
+     | python3 -c "import json,sys; s=json.load(sys.stdin); s['web_app_alarms_channel_id']='<CHANNEL_ID>'; print(json.dumps(s))" > /tmp/dc.json \
+     && aws secretsmanager put-secret-value --secret-id tutoring-api/discord-credentials-cdk --secret-string file:///tmp/dc.json --query VersionId --output text; \
+     rm -f /tmp/dc.json
+   ```
+4. Test it by forcing an alarm. It posts to `#web-app` and returns to OK on its own within a minute:
+   ```bash
+   aws cloudwatch set-alarm-state --alarm-name mathpracs-web-app-number-locked \
+     --state-value ALARM --state-reason "Manual test of Discord alarm notifications"
+   ```
 
 #### Twilio Verify Service
 
