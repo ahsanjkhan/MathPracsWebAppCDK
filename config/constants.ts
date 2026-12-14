@@ -16,7 +16,8 @@ export const FRONTEND_RESPONSE_HEADERS_POLICY_ID = 'FrontendResponseHeadersPolic
 export const FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE = cdk.Duration.days(365);
 export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://challenges.cloudflare.com",
+  "frame-src https://challenges.cloudflare.com",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
   "img-src 'self' data:",
@@ -31,6 +32,13 @@ export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'CloudFront URL for the web a
 
 export const TWILIO_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-twilio-credentials';
 export const TWILIO_CREDENTIALS_SECRET_ID = 'TwilioCredentialsSecret';
+
+export const TURNSTILE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-turnstile-credentials';
+export const TURNSTILE_CREDENTIALS_SECRET_ID = 'TurnstileCredentialsSecret';
+export const TURNSTILE_SITE_KEYS_BY_ACCOUNT: Record<string, string> = {
+  '655383751455': '0x4AAAAAAGurEaWZptpIliWU',
+  '786802935034': '0x4AAAAAAGurNKJKMQk_CwcN',
+};
 
 export const LOGIN_ATTEMPTS_TABLE_NAME = 'mathpracs-web-app-login-attempts';
 export const LOGIN_ATTEMPTS_TABLE_ID = 'LoginAttemptsTable';
@@ -101,6 +109,7 @@ export const SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION = 'Invokes the 
 export const SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_RATE = cdk.Duration.minutes(1);
 export const SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY = 10;
 export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME = 'TWILIO_CREDENTIALS_SECRET_NAME';
+export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TURNSTILE_CREDENTIALS_SECRET_NAME = 'TURNSTILE_CREDENTIALS_SECRET_NAME';
 export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID = 'VERIFY_SERVICE_SID';
 export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME = 'VERIFY_RATE_LIMIT_UNIQUE_NAME';
 export const SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
