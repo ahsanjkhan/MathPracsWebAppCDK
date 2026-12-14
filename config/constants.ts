@@ -66,6 +66,7 @@ export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_UNIQUE_NAME = 'RateLimitUniqueNa
 export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_DESCRIPTION = 'RateLimitDescription';
 export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_MAX = 'RateLimitMax';
 export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_INTERVAL_SECONDS = 'RateLimitIntervalSeconds';
+export const VERIFY_SERVICE_PROPERTY_RATE_LIMIT_RESET_VERSION = 'RateLimitResetVersion';
 export const VERIFY_SERVICE_FRIENDLY_NAME = 'MathPracs';
 export const VERIFY_SERVICE_CODE_LENGTH = 6;
 export const VERIFY_SERVICE_DO_NOT_SHARE_WARNING_ENABLED = true;
@@ -73,6 +74,7 @@ export const VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME = 'phone_number';
 export const VERIFY_SERVICE_RATE_LIMIT_DESCRIPTION = 'Login codes sent per phone number';
 export const VERIFY_SERVICE_RATE_LIMIT_MAX = 10;
 export const VERIFY_SERVICE_RATE_LIMIT_INTERVAL = cdk.Duration.days(1);
+export const VERIFY_SERVICE_RATE_LIMIT_RESET_VERSION = 1;
 
 export const AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-auth-challenge';
 export const AUTH_CHALLENGE_LAMBDA_ID = 'AuthChallengeFunction';

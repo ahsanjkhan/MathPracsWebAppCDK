@@ -49,7 +49,7 @@ Raising a Pull Request for commits on a feature branch, getting it approved, and
    3. Under **Permissions**, grant only these **Verify** permissions:
       - Services: create, update, delete
       - Rate Limits: list, create, update
-      - Rate Limit Buckets: list, create, update
+      - Rate Limit Buckets: list, create, update, delete
       - Verifications: create
       - Verification Checks: create
    4. Click **Create**, then copy the key's **SID** (starts with `SK`) and **Secret**. Twilio shows the secret only once.
@@ -117,6 +117,12 @@ After 5 incorrect login codes in a row, a phone number is locked and its user se
 aws dynamodb delete-item --table-name mathpracs-web-app-login-attempts \
   --key '{"phoneNumber": {"S": "<PHONE_NUMBER>"}}'
 ```
+
+#### Resetting Login Code Limits
+
+Each phone number can get 10 login codes per day. After that, its user sees "Limit exceeded. Please try again later." until the day is up. Twilio can't reset one number, so this resets the count for every number on that stage:
+1. Increase `VERIFY_SERVICE_RATE_LIMIT_RESET_VERSION` by 1 in `config/constants.ts`.
+2. Commit, merge and let the pipeline deploy. The deploy deletes and recreates the Twilio rate limit bucket, so every number starts again from 0.
 
 #### Signing Out A Removed Phone Number
 
