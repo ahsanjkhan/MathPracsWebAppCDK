@@ -162,6 +162,16 @@ import {
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+  WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+  WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_NAME,
+  WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_IP_REPUTATION_MANAGED_RULE_GROUP_NAME,
+  WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_NAME,
+  WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME,
+  WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME,
+  WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME,
+  WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME,
   ALARM_NOTIFIER_LAMBDA_NAME,
   ALARM_NOTIFIER_LAMBDA_ID,
   ALARM_NOTIFIER_LAMBDA_RUNTIME,
@@ -573,6 +583,54 @@ export class MathPracsWebAppStack extends cdk.Stack {
           visibilityConfig: {
             cloudWatchMetricsEnabled: true,
             metricName: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+        {
+          name: WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_NAME,
+          priority: 1,
+          overrideAction: { none: {} },
+          statement: {
+            managedRuleGroupStatement: {
+              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+              name: WEB_APP_API_WEB_ACL_IP_REPUTATION_MANAGED_RULE_GROUP_NAME,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+        {
+          name: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_NAME,
+          priority: 2,
+          overrideAction: { none: {} },
+          statement: {
+            managedRuleGroupStatement: {
+              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+              name: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+        {
+          name: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME,
+          priority: 3,
+          overrideAction: { none: {} },
+          statement: {
+            managedRuleGroupStatement: {
+              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+              name: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME,
             sampledRequestsEnabled: true,
           },
         },
