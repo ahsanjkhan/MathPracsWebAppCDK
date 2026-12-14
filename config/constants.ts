@@ -170,6 +170,16 @@ export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME = 'mathpracs-web-app-ap
 export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME = 'MathPracsWebAppApiIpRateLimit';
 export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT = 50;
 export const WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS = 300;
+export const WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME = 'AWS';
+export const WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_NAME = 'mathpracs-web-app-api-ip-reputation';
+export const WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME = 'MathPracsWebAppApiIpReputation';
+export const WEB_APP_API_WEB_ACL_IP_REPUTATION_MANAGED_RULE_GROUP_NAME = 'AWSManagedRulesAmazonIpReputationList';
+export const WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_NAME = 'mathpracs-web-app-api-common-rule-set';
+export const WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME = 'MathPracsWebAppApiCommonRuleSet';
+export const WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME = 'AWSManagedRulesCommonRuleSet';
+export const WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME = 'mathpracs-web-app-api-known-bad-inputs';
+export const WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME = 'MathPracsWebAppApiKnownBadInputs';
+export const WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME = 'AWSManagedRulesKnownBadInputsRuleSet';
 
 export const CFN_OUTPUT_API_URL_ID = 'ApiUrl';
 export const CFN_OUTPUT_API_URL_DESCRIPTION = 'API Gateway URL for the web app';
