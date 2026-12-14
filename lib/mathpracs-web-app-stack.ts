@@ -71,35 +71,17 @@ import {
   VERIFY_SERVICE_RATE_LIMIT_MAX,
   VERIFY_SERVICE_RATE_LIMIT_INTERVAL,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_NAME,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_ID,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_ENTRY,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
-  DEFINE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
-  CREATE_AUTH_CHALLENGE_LAMBDA_NAME,
-  CREATE_AUTH_CHALLENGE_LAMBDA_ID,
-  CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
-  CREATE_AUTH_CHALLENGE_LAMBDA_ENTRY,
-  CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER,
-  CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
-  CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-  CREATE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
-  CREATE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_NAME,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_ID,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_ENTRY,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
-  VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
+  AUTH_CHALLENGE_LAMBDA_NAME,
+  AUTH_CHALLENGE_LAMBDA_ID,
+  AUTH_CHALLENGE_LAMBDA_RUNTIME,
+  AUTH_CHALLENGE_LAMBDA_ENTRY,
+  AUTH_CHALLENGE_LAMBDA_HANDLER,
+  AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+  AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+  AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
+  AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
+  AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_NAME,
   SEND_LOGIN_CODE_LAMBDA_ID,
   SEND_LOGIN_CODE_LAMBDA_RUNTIME,
@@ -340,51 +322,25 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
     });
 
-    const defineAuthChallengeLambda = new python.PythonFunction(this, DEFINE_AUTH_CHALLENGE_LAMBDA_ID, {
-      functionName: DEFINE_AUTH_CHALLENGE_LAMBDA_NAME,
-      runtime: DEFINE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
-      entry: DEFINE_AUTH_CHALLENGE_LAMBDA_ENTRY,
-      handler: DEFINE_AUTH_CHALLENGE_LAMBDA_HANDLER,
-      timeout: DEFINE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
-      memorySize: DEFINE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+    const authChallengeLambda = new python.PythonFunction(this, AUTH_CHALLENGE_LAMBDA_ID, {
+      functionName: AUTH_CHALLENGE_LAMBDA_NAME,
+      runtime: AUTH_CHALLENGE_LAMBDA_RUNTIME,
+      entry: AUTH_CHALLENGE_LAMBDA_ENTRY,
+      handler: AUTH_CHALLENGE_LAMBDA_HANDLER,
+      timeout: AUTH_CHALLENGE_LAMBDA_TIMEOUT,
+      memorySize: AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
     });
 
-    const defineAuthChallengeAlias = defineAuthChallengeLambda.addAlias(DEFINE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
-      provisionedConcurrentExecutions: DEFINE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
+    const authChallengeAlias = authChallengeLambda.addAlias(AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
+      provisionedConcurrentExecutions: AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
     });
 
-    const createAuthChallengeLambda = new python.PythonFunction(this, CREATE_AUTH_CHALLENGE_LAMBDA_ID, {
-      functionName: CREATE_AUTH_CHALLENGE_LAMBDA_NAME,
-      runtime: CREATE_AUTH_CHALLENGE_LAMBDA_RUNTIME,
-      entry: CREATE_AUTH_CHALLENGE_LAMBDA_ENTRY,
-      handler: CREATE_AUTH_CHALLENGE_LAMBDA_HANDLER,
-      timeout: CREATE_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
-      memorySize: CREATE_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-    });
+    authChallengeLambda.addEnvironment(AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+    authChallengeLambda.addEnvironment(AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
 
-    const createAuthChallengeAlias = createAuthChallengeLambda.addAlias(CREATE_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
-      provisionedConcurrentExecutions: CREATE_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
-    });
+    twilioCredentialsSecret.grantRead(authChallengeLambda);
 
-    const verifyAuthChallengeLambda = new python.PythonFunction(this, VERIFY_AUTH_CHALLENGE_LAMBDA_ID, {
-      functionName: VERIFY_AUTH_CHALLENGE_LAMBDA_NAME,
-      runtime: VERIFY_AUTH_CHALLENGE_LAMBDA_RUNTIME,
-      entry: VERIFY_AUTH_CHALLENGE_LAMBDA_ENTRY,
-      handler: VERIFY_AUTH_CHALLENGE_LAMBDA_HANDLER,
-      timeout: VERIFY_AUTH_CHALLENGE_LAMBDA_TIMEOUT,
-      memorySize: VERIFY_AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-    });
-
-    const verifyAuthChallengeAlias = verifyAuthChallengeLambda.addAlias(VERIFY_AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
-      provisionedConcurrentExecutions: VERIFY_AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
-    });
-
-    verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
-    verifyAuthChallengeLambda.addEnvironment(VERIFY_AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
-
-    twilioCredentialsSecret.grantRead(verifyAuthChallengeLambda);
-
-    defineAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
+    authChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['cloudwatch:PutMetricData'],
       resources: ['*'],
       conditions: {
@@ -392,25 +348,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
       }
     }));
 
-    createAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['cloudwatch:PutMetricData'],
-      resources: ['*'],
-      conditions: {
-        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
-      }
-    }));
-
-    verifyAuthChallengeLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['cloudwatch:PutMetricData'],
-      resources: ['*'],
-      conditions: {
-        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
-      }
-    }));
-
-    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, defineAuthChallengeAlias);
-    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, createAuthChallengeAlias);
-    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, verifyAuthChallengeAlias);
+    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, authChallengeAlias);
+    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, authChallengeAlias);
+    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, authChallengeAlias);
 
     const sendLoginCodeLambda = new python.PythonFunction(this, SEND_LOGIN_CODE_LAMBDA_ID, {
       functionName: SEND_LOGIN_CODE_LAMBDA_NAME,
