@@ -74,7 +74,7 @@ export const VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME = 'phone_number';
 export const VERIFY_SERVICE_RATE_LIMIT_DESCRIPTION = 'Login codes sent per phone number';
 export const VERIFY_SERVICE_RATE_LIMIT_MAX = 10;
 export const VERIFY_SERVICE_RATE_LIMIT_INTERVAL = cdk.Duration.days(1);
-export const VERIFY_SERVICE_RATE_LIMIT_RESET_VERSION = 1;
+export const VERIFY_SERVICE_RATE_LIMIT_RESET_VERSION = 2;
 
 export const AUTH_CHALLENGE_LAMBDA_NAME = 'mathpracs-web-app-auth-challenge';
 export const AUTH_CHALLENGE_LAMBDA_ID = 'AuthChallengeFunction';
