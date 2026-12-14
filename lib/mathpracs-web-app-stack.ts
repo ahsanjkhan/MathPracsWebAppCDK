@@ -16,6 +16,8 @@ import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as cloudwatch_actions from 'aws-cdk-lib/aws-cloudwatch-actions';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import { Construct } from 'constructs';
 import {
   FRONTEND_BUCKET_NAME,
@@ -78,8 +80,10 @@ import {
   AUTH_CHALLENGE_LAMBDA_HANDLER,
   AUTH_CHALLENGE_LAMBDA_TIMEOUT,
   AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
-  AUTH_CHALLENGE_LAMBDA_ALIAS_NAME,
-  AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
+  AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_NAME,
+  AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_ID,
+  AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+  AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_RATE,
   AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
   AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_NAME,
@@ -89,8 +93,10 @@ import {
   SEND_LOGIN_CODE_LAMBDA_HANDLER,
   SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
   SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
-  SEND_LOGIN_CODE_LAMBDA_ALIAS_NAME,
-  SEND_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
+  SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_NAME,
+  SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID,
+  SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+  SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_RATE,
   VERIFY_LOGIN_CODE_LAMBDA_NAME,
   VERIFY_LOGIN_CODE_LAMBDA_ID,
   VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
@@ -98,8 +104,10 @@ import {
   VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
   VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
   VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
-  VERIFY_LOGIN_CODE_LAMBDA_ALIAS_NAME,
-  VERIFY_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
+  VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_NAME,
+  VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID,
+  VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+  VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_RATE,
   REFRESH_LOGIN_LAMBDA_NAME,
   REFRESH_LOGIN_LAMBDA_ID,
   REFRESH_LOGIN_LAMBDA_RUNTIME,
@@ -180,6 +188,7 @@ import {
   METRIC_CATEGORY_LOGIN_SECURITY,
   METRIC_REASON_NUMBER_LOCKED,
   METRIC_REASON_CODE_REJECTED,
+  WARMUP_EVENT_KEY,
   METRICS_NAMESPACE,
 } from "../config/constants";
 
@@ -331,9 +340,15 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
     });
 
-    const authChallengeAlias = authChallengeLambda.addAlias(AUTH_CHALLENGE_LAMBDA_ALIAS_NAME, {
-      provisionedConcurrentExecutions: AUTH_CHALLENGE_LAMBDA_PROVISIONED_CONCURRENCY,
+    const authChallengeWarmupScheduleRule = new events.Rule(this, AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_ID, {
+      ruleName: AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_NAME,
+      description: AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+      schedule: events.Schedule.rate(AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_RATE),
     });
+
+    authChallengeWarmupScheduleRule.addTarget(new targets.LambdaFunction(authChallengeLambda, {
+      event: events.RuleTargetInput.fromObject({ [WARMUP_EVENT_KEY]: true }),
+    }));
 
     authChallengeLambda.addEnvironment(AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
     authChallengeLambda.addEnvironment(AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
@@ -348,9 +363,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
       }
     }));
 
-    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, authChallengeAlias);
-    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, authChallengeAlias);
-    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, authChallengeAlias);
+    userPool.addTrigger(cognito.UserPoolOperation.DEFINE_AUTH_CHALLENGE, authChallengeLambda);
+    userPool.addTrigger(cognito.UserPoolOperation.CREATE_AUTH_CHALLENGE, authChallengeLambda);
+    userPool.addTrigger(cognito.UserPoolOperation.VERIFY_AUTH_CHALLENGE_RESPONSE, authChallengeLambda);
 
     const sendLoginCodeLambda = new python.PythonFunction(this, SEND_LOGIN_CODE_LAMBDA_ID, {
       functionName: SEND_LOGIN_CODE_LAMBDA_NAME,
@@ -362,9 +377,15 @@ export class MathPracsWebAppStack extends cdk.Stack {
       reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
-    const sendLoginCodeAlias = sendLoginCodeLambda.addAlias(SEND_LOGIN_CODE_LAMBDA_ALIAS_NAME, {
-      provisionedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
+    const sendLoginCodeWarmupScheduleRule = new events.Rule(this, SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID, {
+      ruleName: SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_NAME,
+      description: SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+      schedule: events.Schedule.rate(SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_RATE),
     });
+
+    sendLoginCodeWarmupScheduleRule.addTarget(new targets.LambdaFunction(sendLoginCodeLambda, {
+      event: events.RuleTargetInput.fromObject({ [WARMUP_EVENT_KEY]: true }),
+    }));
 
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
@@ -403,9 +424,15 @@ export class MathPracsWebAppStack extends cdk.Stack {
       reservedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
-    const verifyLoginCodeAlias = verifyLoginCodeLambda.addAlias(VERIFY_LOGIN_CODE_LAMBDA_ALIAS_NAME, {
-      provisionedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_PROVISIONED_CONCURRENCY,
+    const verifyLoginCodeWarmupScheduleRule = new events.Rule(this, VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID, {
+      ruleName: VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_NAME,
+      description: VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+      schedule: events.Schedule.rate(VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_RATE),
     });
+
+    verifyLoginCodeWarmupScheduleRule.addTarget(new targets.LambdaFunction(verifyLoginCodeLambda, {
+      event: events.RuleTargetInput.fromObject({ [WARMUP_EVENT_KEY]: true }),
+    }));
 
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
@@ -517,8 +544,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
     };
 
     const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions });
-    loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeAlias));
-    loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeAlias));
+    loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeLambda));
+    loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
     api.root.addResource(WEB_APP_API_LOGOUT_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions }).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
 
