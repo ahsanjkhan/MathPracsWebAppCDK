@@ -118,6 +118,10 @@ aws dynamodb delete-item --table-name mathpracs-web-app-login-attempts \
   --key '{"phoneNumber": {"S": "<PHONE_NUMBER>"}}'
 ```
 
+#### Login Code Limit
+
+Each phone number can get 10 login codes per day. After that, its user sees "Limit exceeded. Please try again later." for up to 24 hours. Twilio has no way to reset this count, including deleting and recreating the rate limit or its bucket, so the user has to wait.
+
 #### Signing Out A Removed Phone Number
 
 Removing a phone number from StudentsMetadataV2 stops new logins, but a parent who is already logged in can stay logged in for up to 14 days. To end their sessions right away (with that stage's account creds exported), sign them out everywhere, using the number in StudentsMetadataV2 format. Their open page stops working within an hour.
