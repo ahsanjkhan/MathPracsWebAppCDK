@@ -232,6 +232,8 @@ import {
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
+  IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME,
+  STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES,
   IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
   WEB_APP_API_STUDENTS_PATH,
   WEB_APP_API_STUDENT_NAME_PATH,
@@ -258,6 +260,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     const importedStudentsV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsV2TableName', studentsV2TableArn).tableName;
     const importedSessionsTableName = dynamodb.Table.fromTableArn(this, 'SessionsTableName', sessionsTableArn).tableName;
+
+    const tutorsV2TableArn = cdk.Fn.importValue('MathPracs-TutorsV2Table-Arn');
+    const importedTutorsV2TableName = dynamodb.Table.fromTableArn(this, 'TutorsV2TableName', tutorsV2TableArn).tableName;
 
     const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
 
@@ -635,6 +640,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME, importedStudentsV2TableName);
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME, importedSessionsTableName);
+    studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME, importedTutorsV2TableName);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
@@ -651,6 +657,15 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Query'],
       resources: [`${sessionsTableArn}/index/${IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME}`]
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [tutorsV2TableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }
     }));
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
