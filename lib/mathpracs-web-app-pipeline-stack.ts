@@ -36,7 +36,7 @@ export class MathPracsWebAppPipelineStack extends cdk.Stack {
         },
         commands: [
           '(cd ../MathPracsWebApp/backend/students_api && pip install -r requirements.txt -r ../requirements-test.txt && python -m pytest)',
-          '(cd ../MathPracsWebApp/frontend && npm ci && npm run build)',
+          '(cd ../MathPracsWebApp/frontend && npm ci && npm test && npm run build)',
           'npm ci',
           'npm test',
           'npx cdk synth',
