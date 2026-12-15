@@ -14,13 +14,13 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 4. AWS CloudFront Distribution serving the frontend, with a security headers policy including a Content-Security-Policy that only allows calls to this stage's API, plus Cloudflare Turnstile's script and frame
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with one Lambda handling all three custom authentication challenge triggers (define, create, verify). The App Client secret is managed by Cognito in AWS Secrets Manager and rotated every 7 days. OAuth is disabled on the App Client and users can only edit their own `locale` attribute, which the app does not use (Cognito treats an empty list as "all attributes writable", so one unused attribute is the minimum)
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource, with a rate limit of 10 login codes per phone number per day
-7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`), with CORS allowing only the CloudFront frontend in browsers, stage throttling, and reserved concurrency on its Lambdas. The three Lambdas on the login path (send login code, verify login code, and the Cognito challenge trigger Lambda) are each invoked every minute by an AWS EventBridge rule with a `{"warmup": true}` event to keep them warm (a much cheaper alternative to provisioned concurrency, without its guarantee)
+7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`) and the parent portal's read-only data endpoints (`GET /students`, `GET /students/{studentName}/sessions/upcoming`, served by one routed students API Lambda and protected by a Cognito user pool authorizer that requires the ID token), with CORS allowing only the CloudFront frontend in browsers (including on API Gateway's own 4XX/5XX responses), stage throttling, and reserved concurrency on its Lambdas. The three Lambdas on the login path (send login code, verify login code, and the Cognito challenge trigger Lambda) and the students API Lambda are each invoked every minute by an AWS EventBridge rule with a `{"warmup": true}` event to keep them warm (a much cheaper alternative to provisioned concurrency, without its guarantee)
 8. AWS WAF web ACL on the API with a per-IP rate limit and the AWS managed IP reputation, core and known bad inputs rule groups
 9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
 10. AWS CloudWatch Alarms (a phone number got locked; more than 20 incorrect login codes in an hour) that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord
 11. A manually created AWS SecretsManager secret (`mathpracs-web-app-twilio-credentials`) holding a Twilio Restricted API key that can only use Twilio Verify, one key per stage
 12. Cloudflare Turnstile bot check on the login page, one widget per stage. The send login code Lambda checks the token with Cloudflare before texting a code, using the secret key from a manually created AWS SecretsManager secret (`mathpracs-web-app-turnstile-credentials`); the public site keys are in `config/constants.ts`
-13. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2 DynamoDB Table, Discord Secrets)
+13. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2, StudentsV2 and Sessions DynamoDB Tables, plus the Sessions table's `summary-utcStart-index`, and Discord Secrets)
 
 ### What Are The Components
 
@@ -32,7 +32,16 @@ The pipeline deploys to **Beta** (655383751455) first, then **Prod** (7868029350
 
 ### How To Deploy
 
-Raising a Pull Request for commits on a feature branch, getting it approved, and squashing and merging into `main` on either this repo or [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) automatically triggers the CodePipeline, which builds the frontend, runs CDK synth, and deploys to Beta then Prod.
+Raising a Pull Request for commits on a feature branch, getting it approved, and squashing and merging into `main` on either this repo or [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) automatically triggers the CodePipeline, which runs the unit tests of both repos, builds the frontend, runs CDK synth, and deploys to Beta then Prod. If any unit test fails, the Synth step fails and nothing is deployed to Beta or Prod.
+
+#### Running The Unit Tests (Required Before Every Pull Request)
+
+Run the unit tests of this repo locally and make sure they pass before raising a Pull Request. They check that key resources exist with the right settings (for example the students API Lambda, its permissions, and the Cognito authorizer on the student data routes). They skip building the Lambda packages, so they run in seconds without Finch, but [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned next to this repo:
+```bash
+npm install
+npm test
+```
+MathPracsWebApp has its own unit tests; see its README.
 
 #### First-Time Setup (New AWS Account)
 
@@ -102,6 +111,8 @@ After this, all future changes are deployed automatically via the pipeline.
 
 This stack imports shared resources from [MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK):
 - StudentsMetadataV2 DynamoDB Table (`MathPracs-StudentsMetadataV2Table-Arn`)
+- StudentsV2 DynamoDB Table (`MathPracs-StudentsV2Table-Arn`)
+- Sessions DynamoDB Table (`MathPracs-SessionsTable-Arn`) and its `summary-utcStart-index` (referenced by name, so it must exist in that stack)
 - Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
 
 **That stack must be deployed first** in the target account.
@@ -185,6 +196,7 @@ Do this if the key may have leaked (with that stage's account creds exported). T
 
 ### Useful Commands
 
+- `npm test` - Run the unit tests
 - `CDK_DOCKER=finch npx cdk diff` - Compare deployed stack with current state
 - `CDK_DOCKER=finch npx cdk synth` - Emit the synthesized CloudFormation template
 - `CDK_DOCKER=finch npx cdk deploy` - Deploy with Finch Docker support
