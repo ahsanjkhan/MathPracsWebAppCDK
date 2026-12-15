@@ -65,7 +65,7 @@ test('protects both student data routes with the Cognito authorizer', () => {
   const protectedGetMethods = template.findResources('AWS::ApiGateway::Method', {
     Properties: { HttpMethod: 'GET', AuthorizationType: 'COGNITO_USER_POOLS' },
   });
-  expect(Object.keys(protectedGetMethods)).toHaveLength(2);
+  expect(Object.keys(protectedGetMethods)).toHaveLength(4);
 
   const unprotectedGetMethods = template.findResources('AWS::ApiGateway::Method', {
     Properties: { HttpMethod: 'GET', AuthorizationType: 'NONE' },
@@ -77,10 +77,11 @@ test('gives the students API Lambda only the read permissions it needs', () => {
   const statements = findStudentsApiPolicyStatements();
   const actions = statements.flatMap((statement) => ([] as string[]).concat(statement.Action)).sort();
 
-  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan']);
+  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan']);
 
-  const queryStatement = statements.find((statement) => statement.Action === 'dynamodb:Query');
-  expect(JSON.stringify(queryStatement?.Resource)).toContain('/index/summary-utcStart-index');
+  const queryResources = statements.filter((statement) => statement.Action === 'dynamodb:Query').map((statement) => JSON.stringify(statement.Resource));
+  expect(queryResources.some((resource) => resource.includes('/index/summary-utcStart-index'))).toBe(true);
+  expect(queryResources.some((resource) => resource.includes('MathPracs-TransactionsTable-Arn') && !resource.includes('/index/'))).toBe(true);
 });
 
 test('adds CORS headers to API Gateway 4XX and 5XX responses', () => {
@@ -147,6 +148,16 @@ test('lets the students API Lambda read only the tutor ID and name from TutorsV2
   expect(tutorStatement.Action).toBe('dynamodb:GetItem');
   expect(tutorStatement.Condition).toEqual({
     'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['tutorId', 'tutorName'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  });
+});
+
+test('lets the students API query only the transaction fields it shows, never who collected a payment', () => {
+  const transactionsStatement: any = findStudentsApiPolicyStatements().find((statement: any) => JSON.stringify(statement.Resource).includes('MathPracs-TransactionsTable-Arn'));
+
+  expect(transactionsStatement.Action).toBe('dynamodb:Query');
+  expect(transactionsStatement.Condition).toEqual({
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['studentName', 'transactionKey', 'transactionType', 'amount', 'timestamp'] },
     StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
   });
 });

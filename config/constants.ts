@@ -180,7 +180,9 @@ export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NA
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME = 'STUDENTS_TABLE_NAME';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME = 'SESSIONS_TABLE_NAME';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME = 'TUTORS_TABLE_NAME';
+export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME = 'TRANSACTIONS_TABLE_NAME';
 export const STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES = ['tutorId', 'tutorName'];
+export const STUDENTS_API_LAMBDA_READABLE_TRANSACTION_ATTRIBUTES = ['studentName', 'transactionKey', 'transactionType', 'amount', 'timestamp'];
 export const IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'summary-utcStart-index';
 
 export const WEB_APP_API_NAME = 'MathPracs Web App API';
@@ -197,6 +199,8 @@ export const WEB_APP_API_STUDENTS_PATH = 'students';
 export const WEB_APP_API_STUDENT_NAME_PATH = '{studentName}';
 export const WEB_APP_API_SESSIONS_PATH = 'sessions';
 export const WEB_APP_API_UPCOMING_PATH = 'upcoming';
+export const WEB_APP_API_HISTORY_PATH = 'history';
+export const WEB_APP_API_PAYMENTS_PATH = 'payments';
 export const WEB_APP_API_COGNITO_AUTHORIZER_NAME = 'mathpracs-web-app-cognito-authorizer';
 export const WEB_APP_API_COGNITO_AUTHORIZER_ID = 'WebAppApiCognitoAuthorizer';
 export const WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID = 'WebAppApiDefault4xxGatewayResponse';
@@ -273,6 +277,7 @@ export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; name
   { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException'], namePrefix: 'student-info-ddb' },
   { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
   { metricName: 'TutorInfoDDB', reasons: ['GetTutorException'], namePrefix: 'tutor-info-ddb' },
+  { metricName: 'TransactionsDDB', reasons: ['QueryTransactionsException'], namePrefix: 'transactions-ddb' },
   { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
 ];
 
