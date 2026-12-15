@@ -160,6 +160,26 @@ export const LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID = 'USER_POOL_CLIENT_I
 export const LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN = 'USER_POOL_CLIENT_SECRET_ARN';
 export const LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
 
+export const STUDENTS_API_LAMBDA_NAME = 'mathpracs-web-app-students-api';
+export const STUDENTS_API_LAMBDA_ID = 'StudentsApiFunction';
+export const STUDENTS_API_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const STUDENTS_API_LAMBDA_ENTRY = '../MathPracsWebApp/backend/students_api';
+export const STUDENTS_API_LAMBDA_HANDLER = 'lambda_handler';
+export const STUDENTS_API_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
+export const STUDENTS_API_LAMBDA_MEMORY_SIZE = 256;
+export const STUDENTS_API_LAMBDA_RESERVED_CONCURRENCY = 10;
+export const STUDENTS_API_LAMBDA_BUNDLING_ASSET_EXCLUDES = ['tests', 'pytest.ini', '.venv', '.pytest_cache'];
+export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_NAME = 'mathpracs-web-app-students-api-warmup-schedule';
+export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_ID = 'StudentsApiWarmupSchedule';
+export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION = 'Invokes the students API Lambda every minute to keep it warm';
+export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_RATE = cdk.Duration.minutes(1);
+export const STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'SESSIONS_SUMMARY_UTC_START_INDEX_NAME';
+export const STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
+export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
+export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME = 'STUDENTS_TABLE_NAME';
+export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME = 'SESSIONS_TABLE_NAME';
+export const IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'summary-utcStart-index';
+
 export const WEB_APP_API_NAME = 'MathPracs Web App API';
 export const WEB_APP_API_ID = 'WebAppApi';
 export const WEB_APP_API_DESCRIPTION = 'API for the MathPracs web app';
@@ -170,6 +190,14 @@ export const WEB_APP_API_LOGIN_CODE_PATH = 'code';
 export const WEB_APP_API_LOGIN_VERIFY_PATH = 'verify';
 export const WEB_APP_API_LOGIN_REFRESH_PATH = 'refresh';
 export const WEB_APP_API_LOGOUT_PATH = 'logout';
+export const WEB_APP_API_STUDENTS_PATH = 'students';
+export const WEB_APP_API_STUDENT_NAME_PATH = '{studentName}';
+export const WEB_APP_API_SESSIONS_PATH = 'sessions';
+export const WEB_APP_API_UPCOMING_PATH = 'upcoming';
+export const WEB_APP_API_COGNITO_AUTHORIZER_NAME = 'mathpracs-web-app-cognito-authorizer';
+export const WEB_APP_API_COGNITO_AUTHORIZER_ID = 'WebAppApiCognitoAuthorizer';
+export const WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID = 'WebAppApiDefault4xxGatewayResponse';
+export const WEB_APP_API_DEFAULT_5XX_GATEWAY_RESPONSE_ID = 'WebAppApiDefault5xxGatewayResponse';
 
 export const WEB_APP_API_WEB_ACL_NAME = 'mathpracs-web-app-api-web-acl';
 export const WEB_APP_API_WEB_ACL_ID = 'WebAppApiWebAcl';
@@ -224,6 +252,25 @@ export const ALARM_CODE_REJECTED_SPIKE_THRESHOLD = 20;
 export const METRIC_CATEGORY_LOGIN_SECURITY = 'LoginSecurity';
 export const METRIC_REASON_NUMBER_LOCKED = 'NumberLocked';
 export const METRIC_REASON_CODE_REJECTED = 'CodeRejected';
+export const METRIC_REASON_TURNSTILE_REJECTED = 'TurnstileRejected';
+
+export const ALARM_TURNSTILE_REJECTED_SPIKE_ID = 'TurnstileRejectedSpikeAlarm';
+export const ALARM_TURNSTILE_REJECTED_SPIKE_NAME = 'mathpracs-web-app-turnstile-rejected-spike';
+export const ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION = 'Web App: more than 20 failed Cloudflare Turnstile checks in an hour';
+export const ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD = cdk.Duration.hours(1);
+export const ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD = 20;
+
+export const ALARM_FAILURE_NAME_PREFIX = 'mathpracs-web-app';
+export const ALARM_FAILURE_PERIOD = cdk.Duration.minutes(1);
+export const ALARM_FAILURE_THRESHOLD = 1;
+export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; namePrefix: string }[] = [
+  { metricName: 'APIFailure', reasons: ['TurnstileSiteverifyFailed', 'TwilioVerificationCheckFailed', 'TwilioVerificationSendFailed', 'TwilioVerifyRateLimitSetupFailed', 'TwilioVerifyServiceCreateFailed', 'TwilioVerifyServiceDeleteFailed', 'TwilioVerifyServiceUpdateFailed'], namePrefix: 'api-failure' },
+  { metricName: 'CognitoFailure', reasons: ['AuthChallengeTriggerFailed', 'CreateUserFailed'], namePrefix: 'cognito-failure' },
+  { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
+  { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException'], namePrefix: 'student-info-ddb' },
+  { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
+  { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
+];
 
 export const WARMUP_EVENT_KEY = 'warmup';
 

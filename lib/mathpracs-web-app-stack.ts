@@ -202,7 +202,44 @@ import {
   METRIC_CATEGORY_LOGIN_SECURITY,
   METRIC_REASON_NUMBER_LOCKED,
   METRIC_REASON_CODE_REJECTED,
+  METRIC_REASON_TURNSTILE_REJECTED,
+  ALARM_TURNSTILE_REJECTED_SPIKE_ID,
+  ALARM_TURNSTILE_REJECTED_SPIKE_NAME,
+  ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION,
+  ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD,
+  ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD,
+  ALARM_FAILURE_NAME_PREFIX,
+  ALARM_FAILURE_PERIOD,
+  ALARM_FAILURE_THRESHOLD,
+  ALARM_FAILURE_CONFIG,
   WARMUP_EVENT_KEY,
+  STUDENTS_API_LAMBDA_NAME,
+  STUDENTS_API_LAMBDA_ID,
+  STUDENTS_API_LAMBDA_RUNTIME,
+  STUDENTS_API_LAMBDA_ENTRY,
+  STUDENTS_API_LAMBDA_HANDLER,
+  STUDENTS_API_LAMBDA_TIMEOUT,
+  STUDENTS_API_LAMBDA_MEMORY_SIZE,
+  STUDENTS_API_LAMBDA_RESERVED_CONCURRENCY,
+  STUDENTS_API_LAMBDA_BUNDLING_ASSET_EXCLUDES,
+  STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_NAME,
+  STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_ID,
+  STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+  STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_RATE,
+  STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
+  STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
+  IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
+  IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME,
+  IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
+  IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
+  WEB_APP_API_STUDENTS_PATH,
+  WEB_APP_API_STUDENT_NAME_PATH,
+  WEB_APP_API_SESSIONS_PATH,
+  WEB_APP_API_UPCOMING_PATH,
+  WEB_APP_API_COGNITO_AUTHORIZER_NAME,
+  WEB_APP_API_COGNITO_AUTHORIZER_ID,
+  WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID,
+  WEB_APP_API_DEFAULT_5XX_GATEWAY_RESPONSE_ID,
   METRICS_NAMESPACE,
 } from "../config/constants";
 
@@ -214,6 +251,12 @@ export class MathPracsWebAppStack extends cdk.Stack {
     const studentsMetadataV2TableArn = cdk.Fn.importValue('MathPracs-StudentsMetadataV2Table-Arn');
 
     const importedStudentsMetadataV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsMetadataV2TableName', studentsMetadataV2TableArn).tableName;
+
+    const studentsV2TableArn = cdk.Fn.importValue('MathPracs-StudentsV2Table-Arn');
+    const sessionsTableArn = cdk.Fn.importValue('MathPracs-SessionsTable-Arn');
+
+    const importedStudentsV2TableName = dynamodb.Table.fromTableArn(this, 'StudentsV2TableName', studentsV2TableArn).tableName;
+    const importedSessionsTableName = dynamodb.Table.fromTableArn(this, 'SessionsTableName', sessionsTableArn).tableName;
 
     const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
 
@@ -560,6 +603,56 @@ export class MathPracsWebAppStack extends cdk.Stack {
       }
     }));
 
+    const studentsApiLambda = new python.PythonFunction(this, STUDENTS_API_LAMBDA_ID, {
+      functionName: STUDENTS_API_LAMBDA_NAME,
+      runtime: STUDENTS_API_LAMBDA_RUNTIME,
+      entry: STUDENTS_API_LAMBDA_ENTRY,
+      handler: STUDENTS_API_LAMBDA_HANDLER,
+      timeout: STUDENTS_API_LAMBDA_TIMEOUT,
+      memorySize: STUDENTS_API_LAMBDA_MEMORY_SIZE,
+      reservedConcurrentExecutions: STUDENTS_API_LAMBDA_RESERVED_CONCURRENCY,
+      bundling: { assetExcludes: STUDENTS_API_LAMBDA_BUNDLING_ASSET_EXCLUDES },
+    });
+
+    const studentsApiWarmupScheduleRule = new events.Rule(this, STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_ID, {
+      ruleName: STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_NAME,
+      description: STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+      schedule: events.Schedule.rate(STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_RATE),
+    });
+
+    studentsApiWarmupScheduleRule.addTarget(new targets.LambdaFunction(studentsApiLambda, {
+      event: events.RuleTargetInput.fromObject({ [WARMUP_EVENT_KEY]: true }),
+    }));
+
+    studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+    studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME, importedStudentsV2TableName);
+    studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME, importedSessionsTableName);
+    studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
+    studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Scan'],
+      resources: [studentsMetadataV2TableArn]
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [studentsV2TableArn]
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Query'],
+      resources: [`${sessionsTableArn}/index/${IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME}`]
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
     const apiCorsPreflightOptions: apigateway.CorsOptions = {
       allowOrigins: [frontendUrl],
       allowMethods: ['POST'],
@@ -571,6 +664,36 @@ export class MathPracsWebAppStack extends cdk.Stack {
     loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
     api.root.addResource(WEB_APP_API_LOGOUT_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions }).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
+
+    const apiCognitoAuthorizer = new apigateway.CognitoUserPoolsAuthorizer(this, WEB_APP_API_COGNITO_AUTHORIZER_ID, {
+      authorizerName: WEB_APP_API_COGNITO_AUTHORIZER_NAME,
+      cognitoUserPools: [userPool],
+    });
+
+    const studentsApiCorsPreflightOptions: apigateway.CorsOptions = {
+      allowOrigins: [frontendUrl],
+      allowMethods: ['GET'],
+      allowHeaders: ['Authorization'],
+    };
+
+    const studentsApiMethodOptions: apigateway.MethodOptions = {
+      authorizer: apiCognitoAuthorizer,
+      authorizationType: apigateway.AuthorizationType.COGNITO,
+    };
+
+    const studentsResource = api.root.addResource(WEB_APP_API_STUDENTS_PATH, { defaultCorsPreflightOptions: studentsApiCorsPreflightOptions });
+    studentsResource.addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
+    studentsResource.addResource(WEB_APP_API_STUDENT_NAME_PATH).addResource(WEB_APP_API_SESSIONS_PATH).addResource(WEB_APP_API_UPCOMING_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
+
+    api.addGatewayResponse(WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID, {
+      type: apigateway.ResponseType.DEFAULT_4XX,
+      responseHeaders: { 'Access-Control-Allow-Origin': `'${frontendUrl}'` },
+    });
+
+    api.addGatewayResponse(WEB_APP_API_DEFAULT_5XX_GATEWAY_RESPONSE_ID, {
+      type: apigateway.ResponseType.DEFAULT_5XX,
+      responseHeaders: { 'Access-Control-Allow-Origin': `'${frontendUrl}'` },
+    });
 
     const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
       name: WEB_APP_API_WEB_ACL_NAME,
@@ -717,6 +840,44 @@ export class MathPracsWebAppStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
     codeRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    const turnstileRejectedSpikeAlarm = new cloudwatch.Alarm(this, ALARM_TURNSTILE_REJECTED_SPIKE_ID, {
+      alarmName: ALARM_TURNSTILE_REJECTED_SPIKE_NAME,
+      alarmDescription: ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_CATEGORY_LOGIN_SECURITY,
+        dimensionsMap: { Reason: METRIC_REASON_TURNSTILE_REJECTED },
+        statistic: 'Sum',
+        period: ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD,
+      }),
+      threshold: ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    turnstileRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    for (const config of ALARM_FAILURE_CONFIG) {
+      for (const reason of config.reasons) {
+        const failureAlarm = new cloudwatch.Alarm(this, `${config.metricName}-${reason}-Alarm`, {
+          alarmName: `${ALARM_FAILURE_NAME_PREFIX}-${config.namePrefix}-${reason}`,
+          alarmDescription: `Web App: ${config.metricName} - ${reason}`,
+          metric: new cloudwatch.Metric({
+            namespace: METRICS_NAMESPACE,
+            metricName: config.metricName,
+            dimensionsMap: { Reason: reason },
+            statistic: 'Sum',
+            period: ALARM_FAILURE_PERIOD,
+          }),
+          threshold: ALARM_FAILURE_THRESHOLD,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        });
+        failureAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+      }
+    }
 
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
       value: frontendUrl,

@@ -1,0 +1,132 @@
+import * as fs from 'fs';
+import * as path from 'path';
+import * as cdk from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { MathPracsWebAppStack } from '../lib/mathpracs-web-app-stack';
+
+const BETA_ACCOUNT = '655383751455';
+const STUDENTS_API_FUNCTION_NAME = 'mathpracs-web-app-students-api';
+const WEB_APP_BACKEND_DIR = path.join(__dirname, '..', '..', 'MathPracsWebApp', 'backend');
+const EMIT_METRIC_CALL = /emit_metric\("([A-Za-z]+)", "([A-Za-z]+)"\)/g;
+
+const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
+const stack = new MathPracsWebAppStack(app, 'TestStack', { env: { account: BETA_ACCOUNT, region: 'us-east-1' } });
+const template = Template.fromStack(stack);
+
+function findStudentsApiFunctionLogicalId(): string {
+  const functions = template.findResources('AWS::Lambda::Function', {
+    Properties: { FunctionName: STUDENTS_API_FUNCTION_NAME },
+  });
+  const logicalIds = Object.keys(functions);
+  expect(logicalIds).toHaveLength(1);
+  return logicalIds[0];
+}
+
+function findStudentsApiPolicyStatements(): { Action: string | string[]; Resource: unknown }[] {
+  const studentsApiFunction = template.toJSON().Resources[findStudentsApiFunctionLogicalId()];
+  const roleLogicalId = studentsApiFunction.Properties.Role['Fn::GetAtt'][0];
+  const policies = template.findResources('AWS::IAM::Policy', {
+    Properties: { Roles: [{ Ref: roleLogicalId }] },
+  });
+  return Object.values(policies).flatMap((policy: any) => policy.Properties.PolicyDocument.Statement);
+}
+
+test('creates the students API Lambda with its table and index settings', () => {
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: STUDENTS_API_FUNCTION_NAME,
+    Runtime: 'python3.10',
+    ReservedConcurrentExecutions: 10,
+    Environment: {
+      Variables: Match.objectLike({
+        STUDENTS_METADATA_TABLE_NAME: Match.anyValue(),
+        STUDENTS_TABLE_NAME: Match.anyValue(),
+        SESSIONS_TABLE_NAME: Match.anyValue(),
+        SESSIONS_SUMMARY_UTC_START_INDEX_NAME: 'summary-utcStart-index',
+        ALLOWED_ORIGIN: Match.anyValue(),
+      }),
+    },
+  });
+});
+
+test('warms the students API Lambda up every minute', () => {
+  template.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'mathpracs-web-app-students-api-warmup-schedule',
+    ScheduleExpression: 'rate(1 minute)',
+    Targets: [Match.objectLike({ Input: JSON.stringify({ warmup: true }) })],
+  });
+});
+
+test('protects both student data routes with the Cognito authorizer', () => {
+  template.hasResourceProperties('AWS::ApiGateway::Authorizer', {
+    Name: 'mathpracs-web-app-cognito-authorizer',
+    Type: 'COGNITO_USER_POOLS',
+  });
+
+  const protectedGetMethods = template.findResources('AWS::ApiGateway::Method', {
+    Properties: { HttpMethod: 'GET', AuthorizationType: 'COGNITO_USER_POOLS' },
+  });
+  expect(Object.keys(protectedGetMethods)).toHaveLength(2);
+
+  const unprotectedGetMethods = template.findResources('AWS::ApiGateway::Method', {
+    Properties: { HttpMethod: 'GET', AuthorizationType: 'NONE' },
+  });
+  expect(Object.keys(unprotectedGetMethods)).toHaveLength(0);
+});
+
+test('gives the students API Lambda only the read permissions it needs', () => {
+  const statements = findStudentsApiPolicyStatements();
+  const actions = statements.flatMap((statement) => ([] as string[]).concat(statement.Action)).sort();
+
+  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan']);
+
+  const queryStatement = statements.find((statement) => statement.Action === 'dynamodb:Query');
+  expect(JSON.stringify(queryStatement?.Resource)).toContain('/index/summary-utcStart-index');
+});
+
+test('adds CORS headers to API Gateway 4XX and 5XX responses', () => {
+  for (const responseType of ['DEFAULT_4XX', 'DEFAULT_5XX']) {
+    template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
+      ResponseType: responseType,
+      ResponseParameters: Match.objectLike({
+        'gatewayresponse.header.Access-Control-Allow-Origin': Match.anyValue(),
+      }),
+    });
+  }
+});
+
+function findEmittedMetrics(): string[] {
+  const metrics = new Set<string>();
+  for (const lambdaDir of fs.readdirSync(WEB_APP_BACKEND_DIR)) {
+    const handlerFile = path.join(WEB_APP_BACKEND_DIR, lambdaDir, 'handler', 'lambda_function.py');
+    if (!fs.existsSync(handlerFile)) {
+      continue;
+    }
+    for (const match of fs.readFileSync(handlerFile, 'utf8').matchAll(EMIT_METRIC_CALL)) {
+      metrics.add(`${match[1]}/${match[2]}`);
+    }
+  }
+  return [...metrics].sort();
+}
+
+test('has an alarm for every metric the web app Lambdas emit', () => {
+  const emittedMetrics = findEmittedMetrics();
+  expect(emittedMetrics.length).toBeGreaterThan(0);
+
+  const alarmedMetrics = new Set(Object.values(template.findResources('AWS::CloudWatch::Alarm')).map((alarm: any) => {
+    const reason = alarm.Properties.Dimensions.find((dimension: any) => dimension.Name === 'Reason').Value;
+    return `${alarm.Properties.MetricName}/${reason}`;
+  }));
+
+  expect(emittedMetrics.filter((metric) => !alarmedMetrics.has(metric))).toEqual([]);
+});
+
+test('alarms on a spike of failed Turnstile checks rather than every one', () => {
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    AlarmName: 'mathpracs-web-app-turnstile-rejected-spike',
+    MetricName: 'LoginSecurity',
+    Dimensions: [{ Name: 'Reason', Value: 'TurnstileRejected' }],
+    Period: 3600,
+    Threshold: 20,
+    ComparisonOperator: 'GreaterThanThreshold',
+  });
+});
