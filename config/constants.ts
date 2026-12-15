@@ -1,5 +1,6 @@
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as cdk from "aws-cdk-lib";
+import * as logs from "aws-cdk-lib/aws-logs";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 
 export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
@@ -168,7 +169,7 @@ export const STUDENTS_API_LAMBDA_HANDLER = 'lambda_handler';
 export const STUDENTS_API_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
 export const STUDENTS_API_LAMBDA_MEMORY_SIZE = 256;
 export const STUDENTS_API_LAMBDA_RESERVED_CONCURRENCY = 10;
-export const STUDENTS_API_LAMBDA_BUNDLING_ASSET_EXCLUDES = ['tests', 'pytest.ini', '.venv', '.pytest_cache'];
+export const STUDENTS_API_LAMBDA_BUNDLING_ASSET_EXCLUDES = ['tests', 'pytest.ini', '.venv', '.pytest_cache', 'requirements.in', 'requirements-dev.in', 'requirements-dev.txt'];
 export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_NAME = 'mathpracs-web-app-students-api-warmup-schedule';
 export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_ID = 'StudentsApiWarmupSchedule';
 export const STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION = 'Invokes the students API Lambda every minute to keep it warm';
@@ -275,3 +276,5 @@ export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; name
 export const WARMUP_EVENT_KEY = 'warmup';
 
 export const METRICS_NAMESPACE = 'MathPracs/WebApp';
+
+export const LAMBDA_LOG_RETENTION = logs.RetentionDays.SIX_MONTHS;

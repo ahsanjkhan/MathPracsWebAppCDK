@@ -213,6 +213,7 @@ import {
   ALARM_FAILURE_THRESHOLD,
   ALARM_FAILURE_CONFIG,
   WARMUP_EVENT_KEY,
+  LAMBDA_LOG_RETENTION,
   STUDENTS_API_LAMBDA_NAME,
   STUDENTS_API_LAMBDA_ID,
   STUDENTS_API_LAMBDA_RUNTIME,
@@ -364,6 +365,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: VERIFY_SERVICE_SETUP_LAMBDA_HANDLER,
       timeout: VERIFY_SERVICE_SETUP_LAMBDA_TIMEOUT,
       memorySize: VERIFY_SERVICE_SETUP_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
     });
 
     verifyServiceSetupLambda.addEnvironment(VERIFY_SERVICE_SETUP_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
@@ -402,6 +404,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: AUTH_CHALLENGE_LAMBDA_HANDLER,
       timeout: AUTH_CHALLENGE_LAMBDA_TIMEOUT,
       memorySize: AUTH_CHALLENGE_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
     });
 
     const authChallengeWarmupScheduleRule = new events.Rule(this, AUTH_CHALLENGE_WARMUP_EVENTBRIDGE_RULE_ID, {
@@ -438,6 +441,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: SEND_LOGIN_CODE_LAMBDA_HANDLER,
       timeout: SEND_LOGIN_CODE_LAMBDA_TIMEOUT,
       memorySize: SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
@@ -487,6 +491,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
       timeout: VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT,
       memorySize: VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
     });
 
@@ -548,6 +553,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: REFRESH_LOGIN_LAMBDA_HANDLER,
       timeout: REFRESH_LOGIN_LAMBDA_TIMEOUT,
       memorySize: REFRESH_LOGIN_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: REFRESH_LOGIN_LAMBDA_RESERVED_CONCURRENCY,
     });
 
@@ -583,6 +589,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: LOGOUT_LAMBDA_HANDLER,
       timeout: LOGOUT_LAMBDA_TIMEOUT,
       memorySize: LOGOUT_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: LOGOUT_LAMBDA_RESERVED_CONCURRENCY,
     });
 
@@ -610,6 +617,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: STUDENTS_API_LAMBDA_HANDLER,
       timeout: STUDENTS_API_LAMBDA_TIMEOUT,
       memorySize: STUDENTS_API_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: STUDENTS_API_LAMBDA_RESERVED_CONCURRENCY,
       bundling: { assetExcludes: STUDENTS_API_LAMBDA_BUNDLING_ASSET_EXCLUDES },
     });
@@ -789,6 +797,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       handler: ALARM_NOTIFIER_LAMBDA_HANDLER,
       timeout: ALARM_NOTIFIER_LAMBDA_TIMEOUT,
       memorySize: ALARM_NOTIFIER_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
     });
 
     alarmNotifierLambda.addEnvironment(ALARM_NOTIFIER_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN, discordSecretsArn);

@@ -130,3 +130,13 @@ test('alarms on a spike of failed Turnstile checks rather than every one', () =>
     ComparisonOperator: 'GreaterThanThreshold',
   });
 });
+
+test('keeps every web app Lambda log for 6 months', () => {
+  const functionNames = Object.values(template.findResources('AWS::Lambda::Function'))
+    .map((lambdaFunction: any) => lambdaFunction.Properties.FunctionName)
+    .filter((functionName: unknown) => typeof functionName === 'string' && functionName.startsWith('mathpracs-web-app-'));
+  expect(functionNames).toHaveLength(8);
+
+  const retentions = template.findResources('Custom::LogRetention', { Properties: { RetentionInDays: 180 } });
+  expect(Object.keys(retentions)).toHaveLength(8);
+});
