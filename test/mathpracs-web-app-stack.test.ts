@@ -77,7 +77,7 @@ test('gives the students API Lambda only the read permissions it needs', () => {
   const statements = findStudentsApiPolicyStatements();
   const actions = statements.flatMap((statement) => ([] as string[]).concat(statement.Action)).sort();
 
-  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan']);
+  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Scan']);
 
   const queryStatement = statements.find((statement) => statement.Action === 'dynamodb:Query');
   expect(JSON.stringify(queryStatement?.Resource)).toContain('/index/summary-utcStart-index');
@@ -139,4 +139,14 @@ test('keeps every web app Lambda log for 6 months', () => {
 
   const retentions = template.findResources('Custom::LogRetention', { Properties: { RetentionInDays: 180 } });
   expect(Object.keys(retentions)).toHaveLength(8);
+});
+
+test('lets the students API Lambda read only the tutor ID and name from TutorsV2', () => {
+  const tutorStatement: any = findStudentsApiPolicyStatements().find((statement: any) => JSON.stringify(statement.Resource).includes('MathPracs-TutorsV2Table-Arn'));
+
+  expect(tutorStatement.Action).toBe('dynamodb:GetItem');
+  expect(tutorStatement.Condition).toEqual({
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['tutorId', 'tutorName'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  });
 });

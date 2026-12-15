@@ -179,6 +179,8 @@ export const STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN = 'ALLOWED_ORIGIN';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME = 'STUDENTS_TABLE_NAME';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME = 'SESSIONS_TABLE_NAME';
+export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME = 'TUTORS_TABLE_NAME';
+export const STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES = ['tutorId', 'tutorName'];
 export const IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'summary-utcStart-index';
 
 export const WEB_APP_API_NAME = 'MathPracs Web App API';
@@ -270,6 +272,7 @@ export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; name
   { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
   { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException'], namePrefix: 'student-info-ddb' },
   { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
+  { metricName: 'TutorInfoDDB', reasons: ['GetTutorException'], namePrefix: 'tutor-info-ddb' },
   { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
 ];
 
