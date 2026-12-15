@@ -233,12 +233,15 @@ import {
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME,
+  IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME,
   STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES,
   IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
   WEB_APP_API_STUDENTS_PATH,
   WEB_APP_API_STUDENT_NAME_PATH,
   WEB_APP_API_SESSIONS_PATH,
   WEB_APP_API_UPCOMING_PATH,
+  WEB_APP_API_HISTORY_PATH,
+  WEB_APP_API_PAYMENTS_PATH,
   WEB_APP_API_COGNITO_AUTHORIZER_NAME,
   WEB_APP_API_COGNITO_AUTHORIZER_ID,
   WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID,
@@ -263,6 +266,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     const tutorsV2TableArn = cdk.Fn.importValue('MathPracs-TutorsV2Table-Arn');
     const importedTutorsV2TableName = dynamodb.Table.fromTableArn(this, 'TutorsV2TableName', tutorsV2TableArn).tableName;
+
+    const transactionsTableArn = cdk.Fn.importValue('MathPracs-TransactionsTable-Arn');
+    const importedTransactionsTableName = dynamodb.Table.fromTableArn(this, 'TransactionsTableName', transactionsTableArn).tableName;
 
     const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
 
@@ -641,6 +647,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME, importedStudentsV2TableName);
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME, importedSessionsTableName);
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME, importedTutorsV2TableName);
+    studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME, importedTransactionsTableName);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
@@ -657,6 +664,11 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Query'],
       resources: [`${sessionsTableArn}/index/${IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME}`]
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Query'],
+      resources: [transactionsTableArn]
     }));
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
@@ -706,7 +718,11 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     const studentsResource = api.root.addResource(WEB_APP_API_STUDENTS_PATH, { defaultCorsPreflightOptions: studentsApiCorsPreflightOptions });
     studentsResource.addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
-    studentsResource.addResource(WEB_APP_API_STUDENT_NAME_PATH).addResource(WEB_APP_API_SESSIONS_PATH).addResource(WEB_APP_API_UPCOMING_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
+    const studentResource = studentsResource.addResource(WEB_APP_API_STUDENT_NAME_PATH);
+    const studentSessionsResource = studentResource.addResource(WEB_APP_API_SESSIONS_PATH);
+    studentSessionsResource.addResource(WEB_APP_API_UPCOMING_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
+    studentSessionsResource.addResource(WEB_APP_API_HISTORY_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
+    studentResource.addResource(WEB_APP_API_PAYMENTS_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
 
     api.addGatewayResponse(WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID, {
       type: apigateway.ResponseType.DEFAULT_4XX,
