@@ -235,6 +235,7 @@ import {
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME,
   STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES,
+  STUDENTS_API_LAMBDA_READABLE_TRANSACTION_ATTRIBUTES,
   IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
   WEB_APP_API_STUDENTS_PATH,
   WEB_APP_API_STUDENT_NAME_PATH,
@@ -668,7 +669,11 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Query'],
-      resources: [transactionsTableArn]
+      resources: [transactionsTableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': STUDENTS_API_LAMBDA_READABLE_TRANSACTION_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }
     }));
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
