@@ -202,6 +202,16 @@ import {
   METRIC_CATEGORY_LOGIN_SECURITY,
   METRIC_REASON_NUMBER_LOCKED,
   METRIC_REASON_CODE_REJECTED,
+  METRIC_REASON_TURNSTILE_REJECTED,
+  ALARM_TURNSTILE_REJECTED_SPIKE_ID,
+  ALARM_TURNSTILE_REJECTED_SPIKE_NAME,
+  ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION,
+  ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD,
+  ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD,
+  ALARM_FAILURE_NAME_PREFIX,
+  ALARM_FAILURE_PERIOD,
+  ALARM_FAILURE_THRESHOLD,
+  ALARM_FAILURE_CONFIG,
   WARMUP_EVENT_KEY,
   STUDENTS_API_LAMBDA_NAME,
   STUDENTS_API_LAMBDA_ID,
@@ -830,6 +840,44 @@ export class MathPracsWebAppStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
     codeRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    const turnstileRejectedSpikeAlarm = new cloudwatch.Alarm(this, ALARM_TURNSTILE_REJECTED_SPIKE_ID, {
+      alarmName: ALARM_TURNSTILE_REJECTED_SPIKE_NAME,
+      alarmDescription: ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION,
+      metric: new cloudwatch.Metric({
+        namespace: METRICS_NAMESPACE,
+        metricName: METRIC_CATEGORY_LOGIN_SECURITY,
+        dimensionsMap: { Reason: METRIC_REASON_TURNSTILE_REJECTED },
+        statistic: 'Sum',
+        period: ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD,
+      }),
+      threshold: ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    turnstileRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    for (const config of ALARM_FAILURE_CONFIG) {
+      for (const reason of config.reasons) {
+        const failureAlarm = new cloudwatch.Alarm(this, `${config.metricName}-${reason}-Alarm`, {
+          alarmName: `${ALARM_FAILURE_NAME_PREFIX}-${config.namePrefix}-${reason}`,
+          alarmDescription: `Web App: ${config.metricName} - ${reason}`,
+          metric: new cloudwatch.Metric({
+            namespace: METRICS_NAMESPACE,
+            metricName: config.metricName,
+            dimensionsMap: { Reason: reason },
+            statistic: 'Sum',
+            period: ALARM_FAILURE_PERIOD,
+          }),
+          threshold: ALARM_FAILURE_THRESHOLD,
+          evaluationPeriods: 1,
+          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        });
+        failureAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+      }
+    }
 
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
       value: frontendUrl,

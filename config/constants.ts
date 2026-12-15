@@ -252,6 +252,25 @@ export const ALARM_CODE_REJECTED_SPIKE_THRESHOLD = 20;
 export const METRIC_CATEGORY_LOGIN_SECURITY = 'LoginSecurity';
 export const METRIC_REASON_NUMBER_LOCKED = 'NumberLocked';
 export const METRIC_REASON_CODE_REJECTED = 'CodeRejected';
+export const METRIC_REASON_TURNSTILE_REJECTED = 'TurnstileRejected';
+
+export const ALARM_TURNSTILE_REJECTED_SPIKE_ID = 'TurnstileRejectedSpikeAlarm';
+export const ALARM_TURNSTILE_REJECTED_SPIKE_NAME = 'mathpracs-web-app-turnstile-rejected-spike';
+export const ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION = 'Web App: more than 20 failed Cloudflare Turnstile checks in an hour';
+export const ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD = cdk.Duration.hours(1);
+export const ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD = 20;
+
+export const ALARM_FAILURE_NAME_PREFIX = 'mathpracs-web-app';
+export const ALARM_FAILURE_PERIOD = cdk.Duration.minutes(1);
+export const ALARM_FAILURE_THRESHOLD = 1;
+export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; namePrefix: string }[] = [
+  { metricName: 'APIFailure', reasons: ['TurnstileSiteverifyFailed', 'TwilioVerificationCheckFailed', 'TwilioVerificationSendFailed', 'TwilioVerifyRateLimitSetupFailed', 'TwilioVerifyServiceCreateFailed', 'TwilioVerifyServiceDeleteFailed', 'TwilioVerifyServiceUpdateFailed'], namePrefix: 'api-failure' },
+  { metricName: 'CognitoFailure', reasons: ['AuthChallengeTriggerFailed', 'CreateUserFailed'], namePrefix: 'cognito-failure' },
+  { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
+  { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException'], namePrefix: 'student-info-ddb' },
+  { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
+  { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
+];
 
 export const WARMUP_EVENT_KEY = 'warmup';
 

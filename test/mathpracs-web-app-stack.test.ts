@@ -1,9 +1,13 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { MathPracsWebAppStack } from '../lib/mathpracs-web-app-stack';
 
 const BETA_ACCOUNT = '655383751455';
 const STUDENTS_API_FUNCTION_NAME = 'mathpracs-web-app-students-api';
+const WEB_APP_BACKEND_DIR = path.join(__dirname, '..', '..', 'MathPracsWebApp', 'backend');
+const EMIT_METRIC_CALL = /emit_metric\("([A-Za-z]+)", "([A-Za-z]+)"\)/g;
 
 const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
 const stack = new MathPracsWebAppStack(app, 'TestStack', { env: { account: BETA_ACCOUNT, region: 'us-east-1' } });
@@ -88,4 +92,41 @@ test('adds CORS headers to API Gateway 4XX and 5XX responses', () => {
       }),
     });
   }
+});
+
+function findEmittedMetrics(): string[] {
+  const metrics = new Set<string>();
+  for (const lambdaDir of fs.readdirSync(WEB_APP_BACKEND_DIR)) {
+    const handlerFile = path.join(WEB_APP_BACKEND_DIR, lambdaDir, 'handler', 'lambda_function.py');
+    if (!fs.existsSync(handlerFile)) {
+      continue;
+    }
+    for (const match of fs.readFileSync(handlerFile, 'utf8').matchAll(EMIT_METRIC_CALL)) {
+      metrics.add(`${match[1]}/${match[2]}`);
+    }
+  }
+  return [...metrics].sort();
+}
+
+test('has an alarm for every metric the web app Lambdas emit', () => {
+  const emittedMetrics = findEmittedMetrics();
+  expect(emittedMetrics.length).toBeGreaterThan(0);
+
+  const alarmedMetrics = new Set(Object.values(template.findResources('AWS::CloudWatch::Alarm')).map((alarm: any) => {
+    const reason = alarm.Properties.Dimensions.find((dimension: any) => dimension.Name === 'Reason').Value;
+    return `${alarm.Properties.MetricName}/${reason}`;
+  }));
+
+  expect(emittedMetrics.filter((metric) => !alarmedMetrics.has(metric))).toEqual([]);
+});
+
+test('alarms on a spike of failed Turnstile checks rather than every one', () => {
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    AlarmName: 'mathpracs-web-app-turnstile-rejected-spike',
+    MetricName: 'LoginSecurity',
+    Dimensions: [{ Name: 'Reason', Value: 'TurnstileRejected' }],
+    Period: 3600,
+    Threshold: 20,
+    ComparisonOperator: 'GreaterThanThreshold',
+  });
 });
