@@ -11,10 +11,10 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 1. AWS CodePipeline to manage automatic deployments (Beta then Prod) whenever a commit is pushed to GitHub.
 2. Frontend (React + Mantine) and AWS Lambda Functions - https://github.com/ahsanjkhan/MathPracsWebApp
 3. AWS S3 Bucket holding the frontend build and a `config.json` with that stage's API URL and Cloudflare Turnstile site key
-4. AWS CloudFront Distribution serving the frontend, with a security headers policy including a Content-Security-Policy that only allows calls to this stage's API, plus Cloudflare Turnstile's script and frame
+4. AWS CloudFront Distribution serving the frontend on `beta.app.mathpracs.com` (Beta) or `app.mathpracs.com` (Prod), with an AWS Certificate Manager certificate validated through DNS, a CloudFront Function that permanently redirects any other address (such as the distribution's own `cloudfront.net` address) to that domain, and a security headers policy including a Content-Security-Policy that only allows calls to this stage's API, plus Cloudflare Turnstile's script and frame
 5. AWS Cognito User Pool (Lite feature plan) and App Client for passwordless login, with one Lambda handling all three custom authentication challenge triggers (define, create, verify). The App Client secret is managed by Cognito in AWS Secrets Manager and rotated every 7 days. OAuth is disabled on the App Client and users can only edit their own `locale` attribute, which the app does not use (Cognito treats an empty list as "all attributes writable", so one unused attribute is the minimum)
 6. Twilio Verify Service, one per stage, created and managed through a CDK custom resource, with a rate limit of 10 login codes per phone number per day
-7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`) and the parent portal's read-only data endpoints (`GET /students`, `GET /students/{studentName}/sessions/upcoming`, `/sessions/history` and `/payments`, served by one routed students API Lambda and protected by a Cognito user pool authorizer that requires the ID token), with CORS allowing only the CloudFront frontend in browsers (including on API Gateway's own 4XX/5XX responses), stage throttling, and reserved concurrency on its Lambdas. The three Lambdas on the login path (send login code, verify login code, and the Cognito challenge trigger Lambda) and the students API Lambda are each invoked every minute by an AWS EventBridge rule with a `{"warmup": true}` event to keep them warm (a much cheaper alternative to provisioned concurrency, without its guarantee)
+7. AWS API Gateway REST API with the login endpoints (`POST /login/code`, `/login/verify`, `/login/refresh`, `/logout`) and the parent portal's read-only data endpoints (`GET /students`, `GET /students/{studentName}/sessions/upcoming`, `/sessions/history` and `/payments`, served by one routed students API Lambda and protected by a Cognito user pool authorizer that requires the ID token), with CORS allowing only the frontend's domain in browsers (including on API Gateway's own 4XX/5XX responses), stage throttling, and reserved concurrency on its Lambdas. The three Lambdas on the login path (send login code, verify login code, and the Cognito challenge trigger Lambda) and the students API Lambda are each invoked every minute by an AWS EventBridge rule with a `{"warmup": true}` event to keep them warm (a much cheaper alternative to provisioned concurrency, without its guarantee)
 8. AWS WAF web ACL on the API with a per-IP rate limit and the AWS managed IP reputation, core and known bad inputs rule groups
 9. AWS DynamoDB Table (`mathpracs-web-app-login-attempts`) that locks a phone number after 5 incorrect login codes in a row
 10. AWS CloudWatch Logs for every Lambda, kept for 6 months. AWS CloudWatch Alarms that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord: one alarm per failure reason (any occurrence in a minute) for every metric the Lambdas emit, plus a phone number got locked, more than 20 incorrect login codes in an hour, and more than 20 failed Cloudflare Turnstile checks in an hour. A unit test fails if any metric in the MathPracsWebApp Lambdas has no alarm
@@ -24,7 +24,7 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS EventBridge, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API, Cloudflare Turnstile.
+AWS CodePipeline, AWS Certificate Manager, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS EventBridge, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API, Cloudflare Turnstile.
 
 ### Multi-Account Pipeline
 
@@ -118,6 +118,19 @@ This stack imports shared resources from [MathPracs-TutoringManagement-CDK](http
 - Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
 
 **That stack must be deployed first** in the target account.
+
+#### Hostinger DNS Records For The Web App Domain
+
+`mathpracs.com`'s DNS is managed in Hostinger, which can't delegate a subdomain to Route 53, so each stage's domain needs two `CNAME` records added by hand in Hostinger's DNS editor. Do this once per stage, the first time it deploys with its certificate:
+1. **Certificate validation.** The deploy waits while the certificate is pending validation. Get the validation record (with that account's creds exported):
+   ```bash
+   aws acm list-certificates --region us-east-1 --query "CertificateSummaryList[?DomainName=='app.mathpracs.com'].CertificateArn" --output text
+   aws acm describe-certificate --region us-east-1 --certificate-arn <arn> --query "Certificate.DomainValidationOptions[0].ResourceRecord"
+   ```
+   (use `beta.app.mathpracs.com` for Beta). In Hostinger, add a `CNAME` whose name is the record's `Name` without `.mathpracs.com.` at the end, and whose value is its `Value`. The certificate is issued within minutes and the deploy continues. Keep this record: ACM uses it to renew the certificate automatically.
+2. **Domain.** Once the stage has deployed, add a `CNAME` named `app` (Prod) or `beta.app` (Beta) whose value is the stack's `FrontendDistributionDomainName` output (the distribution's `cloudfront.net` address). Until this record exists, the site redirects to a domain that doesn't resolve yet.
+
+If the distribution is ever replaced, its `cloudfront.net` address changes and the domain `CNAME` must be updated.
 
 #### Post-Deploy: Discord Alarms Channel
 

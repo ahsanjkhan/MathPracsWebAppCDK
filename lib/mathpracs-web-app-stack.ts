@@ -2,6 +2,7 @@ import * as cdk from 'aws-cdk-lib';
 import * as python from '@aws-cdk/aws-lambda-python-alpha';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import * as acm from 'aws-cdk-lib/aws-certificatemanager';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as cognito from 'aws-cdk-lib/aws-cognito';
@@ -23,6 +24,10 @@ import {
   FRONTEND_BUCKET_NAME,
   FRONTEND_BUCKET_ID,
   FRONTEND_DISTRIBUTION_ID,
+  FRONTEND_DOMAIN_NAMES_BY_ACCOUNT,
+  FRONTEND_CERTIFICATE_ID,
+  FRONTEND_REDIRECT_FUNCTION_ID,
+  FRONTEND_REDIRECT_FUNCTION_NAME,
   FRONTEND_DEPLOYMENT_ID,
   FRONTEND_DEPLOYMENT_SOURCE,
   FRONTEND_CONFIG_FILE_NAME,
@@ -32,6 +37,8 @@ import {
   FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
   CFN_OUTPUT_FRONTEND_URL_DESCRIPTION,
+  CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_ID,
+  CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_DESCRIPTION,
   TWILIO_CREDENTIALS_SECRET_NAME,
   TWILIO_CREDENTIALS_SECRET_ID,
   LOGIN_ATTEMPTS_TABLE_NAME,
@@ -280,6 +287,32 @@ export class MathPracsWebAppStack extends cdk.Stack {
       throw new Error(`No Turnstile site key for account ${this.account}`);
     }
 
+    const frontendDomainName = FRONTEND_DOMAIN_NAMES_BY_ACCOUNT[this.account];
+    if (!frontendDomainName) {
+      throw new Error(`No frontend domain name for account ${this.account}`);
+    }
+
+    const frontendCertificate = new acm.Certificate(this, FRONTEND_CERTIFICATE_ID, {
+      domainName: frontendDomainName,
+      validation: acm.CertificateValidation.fromDns(),
+    });
+
+    const frontendRedirectFunction = new cloudfront.Function(this, FRONTEND_REDIRECT_FUNCTION_ID, {
+      functionName: FRONTEND_REDIRECT_FUNCTION_NAME,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  var request = event.request;
+  if (request.headers.host.value === '${frontendDomainName}') {
+    return request;
+  }
+  return {
+    statusCode: 301,
+    statusDescription: 'Moved Permanently',
+    headers: { location: { value: 'https://${frontendDomainName}' + request.uri } },
+  };
+}`),
+    });
+
     const frontendBucket = new s3.Bucket(this, FRONTEND_BUCKET_ID, {
       bucketName: `${FRONTEND_BUCKET_NAME}-${this.account}`,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -319,7 +352,13 @@ export class MathPracsWebAppStack extends cdk.Stack {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         responseHeadersPolicy: frontendResponseHeadersPolicy,
+        functionAssociations: [{
+          function: frontendRedirectFunction,
+          eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+        }],
       },
+      domainNames: [frontendDomainName],
+      certificate: frontendCertificate,
       defaultRootObject: 'index.html',
       errorResponses: [403, 404].map((httpStatus) => ({
         httpStatus,
@@ -328,7 +367,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       })),
     });
 
-    const frontendUrl = `https://${frontendDistribution.distributionDomainName}`;
+    const frontendUrl = `https://${frontendDomainName}`;
 
     new s3deploy.BucketDeployment(this, FRONTEND_DEPLOYMENT_ID, {
       destinationBucket: frontendBucket,
@@ -927,6 +966,11 @@ export class MathPracsWebAppStack extends cdk.Stack {
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {
       value: frontendUrl,
       description: CFN_OUTPUT_FRONTEND_URL_DESCRIPTION
+    });
+
+    new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_ID, {
+      value: frontendDistribution.distributionDomainName,
+      description: CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_DESCRIPTION
     });
 
     new cdk.CfnOutput(this, CFN_OUTPUT_API_URL_ID, {
