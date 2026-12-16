@@ -42,7 +42,6 @@ test('creates the students API Lambda with its table and index settings', () => 
         STUDENTS_TABLE_NAME: Match.anyValue(),
         SESSIONS_TABLE_NAME: Match.anyValue(),
         SESSIONS_SUMMARY_UTC_START_INDEX_NAME: 'summary-utcStart-index',
-        ALLOWED_ORIGIN: Match.anyValue(),
       }),
     },
   });
@@ -84,15 +83,10 @@ test('gives the students API Lambda only the read permissions it needs', () => {
   expect(queryResources.some((resource) => resource.includes('MathPracs-TransactionsTable-Arn') && !resource.includes('/index/'))).toBe(true);
 });
 
-test('adds CORS headers to API Gateway 4XX and 5XX responses', () => {
-  for (const responseType of ['DEFAULT_4XX', 'DEFAULT_5XX']) {
-    template.hasResourceProperties('AWS::ApiGateway::GatewayResponse', {
-      ResponseType: responseType,
-      ResponseParameters: Match.objectLike({
-        'gatewayresponse.header.Access-Control-Allow-Origin': Match.anyValue(),
-      }),
-    });
-  }
+test('has no CORS settings, since the browser only calls the API on its own site', () => {
+  template.resourceCountIs('AWS::ApiGateway::GatewayResponse', 0);
+  const methods = template.findResources('AWS::ApiGateway::Method', { Properties: { HttpMethod: 'OPTIONS' } });
+  expect(Object.keys(methods)).toEqual([]);
 });
 
 function findEmittedMetrics(): string[] {
@@ -187,13 +181,33 @@ test('serves the frontend on its stage domain with a DNS-validated certificate, 
   expect(requestCode).toContain("request.uri = '/index.html'");
 });
 
-test('allows only the stage domain as the browser origin', () => {
+test('lets the API accept only requests carrying CloudFront\'s secret header', () => {
+  const secrets = template.findResources('AWS::SecretsManager::Secret', { Properties: { Name: 'mathpracs-web-app-origin-verify' } });
+  const secretLogicalId = Object.keys(secrets)[0];
+  expect(secretLogicalId).toBeDefined();
+
+  const webAcls = template.findResources('AWS::WAFv2::WebACL', { Properties: { Name: 'mathpracs-web-app-api-web-acl' } });
+  const apiWebAcl = (Object.values(webAcls)[0] as any).Properties;
+  expect(apiWebAcl.Scope).toBe('REGIONAL');
+  expect(apiWebAcl.DefaultAction).toEqual({ Block: {} });
+  expect(apiWebAcl.Rules).toHaveLength(1);
+  expect((Object.values(webAcls)[0] as any).DependsOn).toEqual(expect.arrayContaining([expect.stringMatching(/^FrontendDistribution/)]));
+  const byteMatch = apiWebAcl.Rules[0].Statement.ByteMatchStatement;
+  expect(apiWebAcl.Rules[0].Action).toEqual({ Allow: {} });
+  expect(byteMatch.FieldToMatch).toEqual({ SingleHeader: { Name: 'x-origin-verify' } });
+  expect(byteMatch.PositionalConstraint).toBe('EXACTLY');
+  expect(JSON.stringify(byteMatch.SearchString)).toContain(secretLogicalId);
+
+  const distributions = template.findResources('AWS::CloudFront::Distribution');
+  const origins = (Object.values(distributions)[0] as any).Properties.DistributionConfig.Origins;
+  const apiOrigin = origins.find((origin: any) => origin.OriginCustomHeaders);
+  expect(apiOrigin.OriginCustomHeaders[0].HeaderName).toBe('x-origin-verify');
+  expect(JSON.stringify(apiOrigin.OriginCustomHeaders[0].HeaderValue)).toContain(secretLogicalId);
+
   const lambdas = template.findResources('AWS::Lambda::Function', {
     Properties: { Environment: { Variables: Match.objectLike({ ALLOWED_ORIGIN: Match.anyValue() }) } },
   });
-  const allowedOrigins = Object.values(lambdas).map((resource: any) => resource.Properties.Environment.Variables.ALLOWED_ORIGIN);
-  expect(allowedOrigins.length).toBeGreaterThan(0);
-  allowedOrigins.forEach((origin) => expect(origin).toBe('https://beta.app.mathpracs.com'));
+  expect(Object.keys(lambdas)).toEqual([]);
 });
 
 test('serves the API under /api without caching and turns the ID token cookie into the Authorization header', () => {
