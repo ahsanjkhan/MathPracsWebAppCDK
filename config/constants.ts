@@ -12,8 +12,9 @@ export const FRONTEND_DOMAIN_NAMES_BY_ACCOUNT: Record<string, string> = {
   '786802935034': 'app.mathpracs.com',
 };
 export const FRONTEND_CERTIFICATE_ID = 'FrontendCertificate';
-export const FRONTEND_REDIRECT_FUNCTION_ID = 'FrontendRedirectFunction';
-export const FRONTEND_REDIRECT_FUNCTION_NAME = 'mathpracs-web-app-frontend-redirect';
+export const FRONTEND_REQUEST_FUNCTION_ID = 'FrontendRequestFunction';
+export const FRONTEND_REQUEST_FUNCTION_NAME = 'mathpracs-web-app-frontend-request';
+export const FRONTEND_INDEX_PAGE_PATH = '/index.html';
 export const FRONTEND_API_PATH_PATTERN = '/api/*';
 export const FRONTEND_API_PATH_PREFIX = '/api';
 export const FRONTEND_API_REQUEST_FUNCTION_ID = 'FrontendApiRequestFunction';

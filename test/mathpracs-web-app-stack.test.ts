@@ -162,7 +162,7 @@ test('lets the students API query only the transaction fields it shows, never wh
   });
 });
 
-test('serves the frontend on its stage domain with a DNS-validated certificate and redirects other addresses to it', () => {
+test('serves the frontend on its stage domain with a DNS-validated certificate, redirects other addresses to it and serves app pages from index.html', () => {
   template.hasResourceProperties('AWS::CertificateManager::Certificate', {
     DomainName: 'beta.app.mathpracs.com',
     ValidationMethod: 'DNS',
@@ -178,12 +178,13 @@ test('serves the frontend on its stage domain with a DNS-validated certificate a
     }),
   });
 
-  const redirectFunctions = template.findResources('AWS::CloudFront::Function', {
-    Properties: { Name: 'mathpracs-web-app-frontend-redirect' },
+  const requestFunctions = template.findResources('AWS::CloudFront::Function', {
+    Properties: { Name: 'mathpracs-web-app-frontend-request' },
   });
-  const redirectCode = Object.values(redirectFunctions)[0].Properties.FunctionCode;
-  expect(redirectCode).toContain("request.headers.host.value === 'beta.app.mathpracs.com'");
-  expect(redirectCode).toContain("'https://beta.app.mathpracs.com' + request.uri");
+  const requestCode = (Object.values(requestFunctions)[0] as any).Properties.FunctionCode;
+  expect(requestCode).toContain("request.headers.host.value !== 'beta.app.mathpracs.com'");
+  expect(requestCode).toContain("'https://beta.app.mathpracs.com' + request.uri");
+  expect(requestCode).toContain("request.uri = '/index.html'");
 });
 
 test('allows only the stage domain as the browser origin', () => {
@@ -250,4 +251,10 @@ test('issues ID tokens that last 5 minutes', () => {
     IdTokenValidity: 5,
     TokenValidityUnits: Match.objectLike({ IdToken: 'minutes' }),
   });
+});
+
+test('never rewrites error responses, so API errors reach the frontend unchanged', () => {
+  const distributions = template.findResources('AWS::CloudFront::Distribution');
+  const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
+  expect(config.CustomErrorResponses).toBeUndefined();
 });

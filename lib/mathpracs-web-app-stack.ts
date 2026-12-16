@@ -26,8 +26,9 @@ import {
   FRONTEND_DISTRIBUTION_ID,
   FRONTEND_DOMAIN_NAMES_BY_ACCOUNT,
   FRONTEND_CERTIFICATE_ID,
-  FRONTEND_REDIRECT_FUNCTION_ID,
-  FRONTEND_REDIRECT_FUNCTION_NAME,
+  FRONTEND_REQUEST_FUNCTION_ID,
+  FRONTEND_REQUEST_FUNCTION_NAME,
+  FRONTEND_INDEX_PAGE_PATH,
   FRONTEND_API_PATH_PATTERN,
   FRONTEND_API_PATH_PREFIX,
   FRONTEND_API_REQUEST_FUNCTION_ID,
@@ -313,19 +314,23 @@ export class MathPracsWebAppStack extends cdk.Stack {
       validation: acm.CertificateValidation.fromDns(),
     });
 
-    const frontendRedirectFunction = new cloudfront.Function(this, FRONTEND_REDIRECT_FUNCTION_ID, {
-      functionName: FRONTEND_REDIRECT_FUNCTION_NAME,
+    const frontendRequestFunction = new cloudfront.Function(this, FRONTEND_REQUEST_FUNCTION_ID, {
+      functionName: FRONTEND_REQUEST_FUNCTION_NAME,
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`function handler(event) {
   var request = event.request;
-  if (request.headers.host.value === '${frontendDomainName}') {
-    return request;
+  if (request.headers.host.value !== '${frontendDomainName}') {
+    return {
+      statusCode: 301,
+      statusDescription: 'Moved Permanently',
+      headers: { location: { value: 'https://${frontendDomainName}' + request.uri } },
+    };
   }
-  return {
-    statusCode: 301,
-    statusDescription: 'Moved Permanently',
-    headers: { location: { value: 'https://${frontendDomainName}' + request.uri } },
-  };
+  var lastPathSegment = request.uri.split('/').pop();
+  if (lastPathSegment.indexOf('.') === -1) {
+    request.uri = '${FRONTEND_INDEX_PAGE_PATH}';
+  }
+  return request;
 }`),
     });
 
@@ -471,7 +476,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
         responseHeadersPolicy: frontendResponseHeadersPolicy,
         functionAssociations: [{
-          function: frontendRedirectFunction,
+          function: frontendRequestFunction,
           eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
         }],
       },
@@ -492,11 +497,6 @@ export class MathPracsWebAppStack extends cdk.Stack {
       certificate: frontendCertificate,
       webAclId: frontendWebAcl.attrArn,
       defaultRootObject: 'index.html',
-      errorResponses: [403, 404].map((httpStatus) => ({
-        httpStatus,
-        responseHttpStatus: 200,
-        responsePagePath: '/index.html',
-      })),
     });
 
     const frontendUrl = `https://${frontendDomainName}`;
