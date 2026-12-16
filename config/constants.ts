@@ -7,6 +7,13 @@ export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
 export const FRONTEND_BUCKET_ID = 'FrontendBucket';
 
 export const FRONTEND_DISTRIBUTION_ID = 'FrontendDistribution';
+export const FRONTEND_DOMAIN_NAMES_BY_ACCOUNT: Record<string, string> = {
+  '655383751455': 'beta.app.mathpracs.com',
+  '786802935034': 'app.mathpracs.com',
+};
+export const FRONTEND_CERTIFICATE_ID = 'FrontendCertificate';
+export const FRONTEND_REDIRECT_FUNCTION_ID = 'FrontendRedirectFunction';
+export const FRONTEND_REDIRECT_FUNCTION_NAME = 'mathpracs-web-app-frontend-redirect';
 
 export const FRONTEND_DEPLOYMENT_ID = 'FrontendDeployment';
 export const FRONTEND_DEPLOYMENT_SOURCE = '../MathPracsWebApp/frontend/dist';
@@ -29,7 +36,9 @@ export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
 ];
 
 export const CFN_OUTPUT_FRONTEND_URL_ID = 'FrontendUrl';
-export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'CloudFront URL for the web app';
+export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'URL of the web app';
+export const CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_ID = 'FrontendDistributionDomainName';
+export const CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_DESCRIPTION = 'CloudFront address that the web app domain is a CNAME of in Hostinger';
 
 export const TWILIO_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-twilio-credentials';
 export const TWILIO_CREDENTIALS_SECRET_ID = 'TwilioCredentialsSecret';

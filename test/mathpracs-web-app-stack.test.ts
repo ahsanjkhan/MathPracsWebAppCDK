@@ -161,3 +161,36 @@ test('lets the students API query only the transaction fields it shows, never wh
     StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
   });
 });
+
+test('serves the frontend on its stage domain with a DNS-validated certificate and redirects other addresses to it', () => {
+  template.hasResourceProperties('AWS::CertificateManager::Certificate', {
+    DomainName: 'beta.app.mathpracs.com',
+    ValidationMethod: 'DNS',
+  });
+
+  template.hasResourceProperties('AWS::CloudFront::Distribution', {
+    DistributionConfig: Match.objectLike({
+      Aliases: ['beta.app.mathpracs.com'],
+      ViewerCertificate: Match.objectLike({ SslSupportMethod: 'sni-only' }),
+      DefaultCacheBehavior: Match.objectLike({
+        FunctionAssociations: [Match.objectLike({ EventType: 'viewer-request' })],
+      }),
+    }),
+  });
+
+  const redirectFunctions = template.findResources('AWS::CloudFront::Function', {
+    Properties: { Name: 'mathpracs-web-app-frontend-redirect' },
+  });
+  const redirectCode = Object.values(redirectFunctions)[0].Properties.FunctionCode;
+  expect(redirectCode).toContain("request.headers.host.value === 'beta.app.mathpracs.com'");
+  expect(redirectCode).toContain("'https://beta.app.mathpracs.com' + request.uri");
+});
+
+test('allows only the stage domain as the browser origin', () => {
+  const lambdas = template.findResources('AWS::Lambda::Function', {
+    Properties: { Environment: { Variables: Match.objectLike({ ALLOWED_ORIGIN: Match.anyValue() }) } },
+  });
+  const allowedOrigins = Object.values(lambdas).map((resource: any) => resource.Properties.Environment.Variables.ALLOWED_ORIGIN);
+  expect(allowedOrigins.length).toBeGreaterThan(0);
+  allowedOrigins.forEach((origin) => expect(origin).toBe('https://beta.app.mathpracs.com'));
+});
