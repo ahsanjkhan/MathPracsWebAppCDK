@@ -3,7 +3,6 @@ import * as codepipeline from 'aws-cdk-lib/aws-codepipeline';
 import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import { CodePipeline, CodePipelineSource, ShellStep } from 'aws-cdk-lib/pipelines';
-import { MathPracsWebAppDnsStage } from './mathpracs-web-app-dns-stage';
 import { MathPracsWebAppStage } from './mathpracs-web-app-stage';
 
 const CDK_REPO = 'ahsanjkhan/MathPracsWebAppCDK';
@@ -44,10 +43,6 @@ export class MathPracsWebAppPipelineStack extends cdk.Stack {
         ],
       }),
     });
-
-    pipeline.addStage(new MathPracsWebAppDnsStage(this, 'Dns', {
-      env: { account: '786802935034', region: 'us-east-1' },
-    }));
 
     pipeline.addStage(new MathPracsWebAppStage(this, 'Beta', {
       env: { account: '655383751455', region: 'us-east-1' },
