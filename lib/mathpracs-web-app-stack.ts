@@ -35,6 +35,12 @@ import {
   FRONTEND_API_REQUEST_FUNCTION_NAME,
   ID_TOKEN_COOKIE_NAME,
   FRONTEND_WEB_ACL_NAME,
+  ORIGIN_VERIFY_SECRET_NAME,
+  ORIGIN_VERIFY_SECRET_ID,
+  ORIGIN_VERIFY_SECRET_LENGTH,
+  ORIGIN_VERIFY_HEADER_NAME,
+  WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_NAME,
+  WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_METRIC_NAME,
   FRONTEND_WEB_ACL_ID,
   FRONTEND_WEB_ACL_METRIC_NAME,
   FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_NAME,
@@ -152,20 +158,16 @@ import {
   TURNSTILE_CREDENTIALS_SECRET_ID,
   TURNSTILE_SITE_KEYS_BY_ACCOUNT,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
-  SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
-  VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID,
   REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
   REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
-  REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID,
   LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN,
-  LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   WEB_APP_API_NAME,
   WEB_APP_API_ID,
   WEB_APP_API_DESCRIPTION,
@@ -186,19 +188,11 @@ import {
   WEB_APP_API_WEB_ACL_ID,
   WEB_APP_API_WEB_ACL_ASSOCIATION_ID,
   WEB_APP_API_WEB_ACL_METRIC_NAME,
-  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME,
-  WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
   WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
   WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
-  WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_NAME,
-  WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME,
   WEB_APP_API_WEB_ACL_IP_REPUTATION_MANAGED_RULE_GROUP_NAME,
-  WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_NAME,
-  WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME,
   WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME,
-  WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME,
-  WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME,
   WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME,
   ALARM_NOTIFIER_LAMBDA_NAME,
   ALARM_NOTIFIER_LAMBDA_ID,
@@ -252,7 +246,6 @@ import {
   STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
   STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_RATE,
   STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
-  STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
@@ -269,8 +262,6 @@ import {
   WEB_APP_API_PAYMENTS_PATH,
   WEB_APP_API_COGNITO_AUTHORIZER_NAME,
   WEB_APP_API_COGNITO_AUTHORIZER_ID,
-  WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID,
-  WEB_APP_API_DEFAULT_5XX_GATEWAY_RESPONSE_ID,
   METRICS_NAMESPACE,
 } from "../config/constants";
 
@@ -351,13 +342,20 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
     });
 
-    const apiOrigin = `https://${api.restApiId}.execute-api.${this.region}.${this.urlSuffix}`;
+    const originVerifySecret = new secretsmanager.Secret(this, ORIGIN_VERIFY_SECRET_ID, {
+      secretName: ORIGIN_VERIFY_SECRET_NAME,
+      generateSecretString: {
+        passwordLength: ORIGIN_VERIFY_SECRET_LENGTH,
+        excludePunctuation: true,
+      },
+    });
+    const originVerifySecretValue = originVerifySecret.secretValue.unsafeUnwrap();
 
     const frontendResponseHeadersPolicy = new cloudfront.ResponseHeadersPolicy(this, FRONTEND_RESPONSE_HEADERS_POLICY_ID, {
       responseHeadersPolicyName: FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
       securityHeadersBehavior: {
         contentSecurityPolicy: {
-          contentSecurityPolicy: [...FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES, `connect-src 'self' ${apiOrigin}`].join('; '),
+          contentSecurityPolicy: [...FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES, "connect-src 'self'"].join('; '),
           override: true,
         },
         contentTypeOptions: { override: true },
@@ -482,7 +480,9 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
       additionalBehaviors: {
         [FRONTEND_API_PATH_PATTERN]: {
-          origin: new origins.RestApiOrigin(api),
+          origin: new origins.RestApiOrigin(api, {
+            customHeaders: { [ORIGIN_VERIFY_HEADER_NAME]: originVerifySecretValue },
+          }),
           viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
@@ -505,7 +505,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       destinationBucket: frontendBucket,
       sources: [
         s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE),
-        s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { apiUrl: api.url, turnstileSiteKey }),
+        s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { turnstileSiteKey }),
       ],
       distribution: frontendDistribution,
       distributionPaths: ['/*'],
@@ -642,7 +642,6 @@ export class MathPracsWebAppStack extends cdk.Stack {
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_TURNSTILE_CREDENTIALS_SECRET_NAME, TURNSTILE_CREDENTIALS_SECRET_NAME);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID, verifyService.ref);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_VERIFY_RATE_LIMIT_UNIQUE_NAME, VERIFY_SERVICE_RATE_LIMIT_UNIQUE_NAME);
-    sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
     sendLoginCodeLambda.addEnvironment(SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     sendLoginCodeLambda.addEnvironment(IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
 
@@ -691,7 +690,6 @@ export class MathPracsWebAppStack extends cdk.Stack {
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
-    verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
     verifyLoginCodeLambda.addEnvironment(VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME, loginAttemptsTable.tableName);
     verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
 
@@ -743,7 +741,6 @@ export class MathPracsWebAppStack extends cdk.Stack {
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_ID, userPool.userPoolId);
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
     refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
-    refreshLoginLambda.addEnvironment(REFRESH_LOGIN_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
     refreshLoginLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: [
@@ -778,7 +775,6 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_ID, userPoolClient.userPoolClientId);
     logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_USER_POOL_CLIENT_SECRET_ARN, userPoolClientSecretArn);
-    logoutLambda.addEnvironment(LOGOUT_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
     logoutLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['secretsmanager:GetSecretValue'],
@@ -821,7 +817,6 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME, importedTutorsV2TableName);
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME, importedTransactionsTableName);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
-    studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_ALLOWED_ORIGIN, frontendUrl);
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan'],
@@ -864,35 +859,23 @@ export class MathPracsWebAppStack extends cdk.Stack {
       }
     }));
 
-    const apiCorsPreflightOptions: apigateway.CorsOptions = {
-      allowOrigins: [frontendUrl],
-      allowMethods: ['POST'],
-      allowHeaders: ['Content-Type'],
-    };
-
-    const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions });
+    const loginResource = api.root.addResource(WEB_APP_API_LOGIN_PATH);
     loginResource.addResource(WEB_APP_API_LOGIN_CODE_PATH).addMethod('POST', new apigateway.LambdaIntegration(sendLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_VERIFY_PATH).addMethod('POST', new apigateway.LambdaIntegration(verifyLoginCodeLambda));
     loginResource.addResource(WEB_APP_API_LOGIN_REFRESH_PATH).addMethod('POST', new apigateway.LambdaIntegration(refreshLoginLambda));
-    api.root.addResource(WEB_APP_API_LOGOUT_PATH, { defaultCorsPreflightOptions: apiCorsPreflightOptions }).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
+    api.root.addResource(WEB_APP_API_LOGOUT_PATH).addMethod('POST', new apigateway.LambdaIntegration(logoutLambda));
 
     const apiCognitoAuthorizer = new apigateway.CognitoUserPoolsAuthorizer(this, WEB_APP_API_COGNITO_AUTHORIZER_ID, {
       authorizerName: WEB_APP_API_COGNITO_AUTHORIZER_NAME,
       cognitoUserPools: [userPool],
     });
 
-    const studentsApiCorsPreflightOptions: apigateway.CorsOptions = {
-      allowOrigins: [frontendUrl],
-      allowMethods: ['GET'],
-      allowHeaders: ['Authorization'],
-    };
-
     const studentsApiMethodOptions: apigateway.MethodOptions = {
       authorizer: apiCognitoAuthorizer,
       authorizationType: apigateway.AuthorizationType.COGNITO,
     };
 
-    const studentsResource = api.root.addResource(WEB_APP_API_STUDENTS_PATH, { defaultCorsPreflightOptions: studentsApiCorsPreflightOptions });
+    const studentsResource = api.root.addResource(WEB_APP_API_STUDENTS_PATH);
     studentsResource.addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
     const studentResource = studentsResource.addResource(WEB_APP_API_STUDENT_NAME_PATH);
     const studentSessionsResource = studentResource.addResource(WEB_APP_API_SESSIONS_PATH);
@@ -900,20 +883,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentSessionsResource.addResource(WEB_APP_API_HISTORY_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
     studentResource.addResource(WEB_APP_API_PAYMENTS_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
 
-    api.addGatewayResponse(WEB_APP_API_DEFAULT_4XX_GATEWAY_RESPONSE_ID, {
-      type: apigateway.ResponseType.DEFAULT_4XX,
-      responseHeaders: { 'Access-Control-Allow-Origin': `'${frontendUrl}'` },
-    });
-
-    api.addGatewayResponse(WEB_APP_API_DEFAULT_5XX_GATEWAY_RESPONSE_ID, {
-      type: apigateway.ResponseType.DEFAULT_5XX,
-      responseHeaders: { 'Access-Control-Allow-Origin': `'${frontendUrl}'` },
-    });
-
     const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
       name: WEB_APP_API_WEB_ACL_NAME,
       scope: 'REGIONAL',
-      defaultAction: { allow: {} },
+      defaultAction: { block: {} },
       visibilityConfig: {
         cloudWatchMetricsEnabled: true,
         metricName: WEB_APP_API_WEB_ACL_METRIC_NAME,
@@ -921,72 +894,26 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
       rules: [
         {
-          name: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_NAME,
+          name: WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_NAME,
           priority: 0,
-          action: { block: {} },
+          action: { allow: {} },
           statement: {
-            rateBasedStatement: {
-              aggregateKeyType: 'IP',
-              limit: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
-              evaluationWindowSec: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+            byteMatchStatement: {
+              fieldToMatch: { singleHeader: { Name: ORIGIN_VERIFY_HEADER_NAME } },
+              positionalConstraint: 'EXACTLY',
+              searchString: originVerifySecretValue,
+              textTransformations: [{ priority: 0, type: 'NONE' }],
             },
           },
           visibilityConfig: {
             cloudWatchMetricsEnabled: true,
-            metricName: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_RULE_METRIC_NAME,
-            sampledRequestsEnabled: true,
-          },
-        },
-        {
-          name: WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_NAME,
-          priority: 1,
-          overrideAction: { none: {} },
-          statement: {
-            managedRuleGroupStatement: {
-              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
-              name: WEB_APP_API_WEB_ACL_IP_REPUTATION_MANAGED_RULE_GROUP_NAME,
-            },
-          },
-          visibilityConfig: {
-            cloudWatchMetricsEnabled: true,
-            metricName: WEB_APP_API_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME,
-            sampledRequestsEnabled: true,
-          },
-        },
-        {
-          name: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_NAME,
-          priority: 2,
-          overrideAction: { none: {} },
-          statement: {
-            managedRuleGroupStatement: {
-              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
-              name: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME,
-            },
-          },
-          visibilityConfig: {
-            cloudWatchMetricsEnabled: true,
-            metricName: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME,
-            sampledRequestsEnabled: true,
-          },
-        },
-        {
-          name: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME,
-          priority: 3,
-          overrideAction: { none: {} },
-          statement: {
-            managedRuleGroupStatement: {
-              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
-              name: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME,
-            },
-          },
-          visibilityConfig: {
-            cloudWatchMetricsEnabled: true,
-            metricName: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME,
+            metricName: WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_METRIC_NAME,
             sampledRequestsEnabled: true,
           },
         },
       ],
     });
+    apiWebAcl.node.addDependency(frontendDistribution);
 
     new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
       resourceArn: api.deploymentStage.stageArn,
