@@ -28,6 +28,22 @@ import {
   FRONTEND_CERTIFICATE_ID,
   FRONTEND_REDIRECT_FUNCTION_ID,
   FRONTEND_REDIRECT_FUNCTION_NAME,
+  FRONTEND_API_PATH_PATTERN,
+  FRONTEND_API_PATH_PREFIX,
+  FRONTEND_API_REQUEST_FUNCTION_ID,
+  FRONTEND_API_REQUEST_FUNCTION_NAME,
+  ID_TOKEN_COOKIE_NAME,
+  FRONTEND_WEB_ACL_NAME,
+  FRONTEND_WEB_ACL_ID,
+  FRONTEND_WEB_ACL_METRIC_NAME,
+  FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_NAME,
+  FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_METRIC_NAME,
+  FRONTEND_WEB_ACL_IP_REPUTATION_RULE_NAME,
+  FRONTEND_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME,
+  FRONTEND_WEB_ACL_COMMON_RULE_SET_RULE_NAME,
+  FRONTEND_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME,
+  FRONTEND_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME,
+  FRONTEND_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME,
   FRONTEND_DEPLOYMENT_ID,
   FRONTEND_DEPLOYMENT_SOURCE,
   FRONTEND_CONFIG_FILE_NAME,
@@ -347,6 +363,108 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
     });
 
+    const frontendApiRequestFunction = new cloudfront.Function(this, FRONTEND_API_REQUEST_FUNCTION_ID, {
+      functionName: FRONTEND_API_REQUEST_FUNCTION_NAME,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  var request = event.request;
+  request.uri = request.uri.substring(${FRONTEND_API_PATH_PREFIX.length}) || '/';
+  var idToken = request.cookies['${ID_TOKEN_COOKIE_NAME}'];
+  if (idToken) {
+    request.headers.authorization = { value: idToken.value };
+  } else {
+    delete request.headers.authorization;
+  }
+  return request;
+}`),
+    });
+
+    const frontendWebAcl = new wafv2.CfnWebACL(this, FRONTEND_WEB_ACL_ID, {
+      name: FRONTEND_WEB_ACL_NAME,
+      scope: 'CLOUDFRONT',
+      defaultAction: { allow: {} },
+      visibilityConfig: {
+        cloudWatchMetricsEnabled: true,
+        metricName: FRONTEND_WEB_ACL_METRIC_NAME,
+        sampledRequestsEnabled: true,
+      },
+      rules: [
+        {
+          name: FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_NAME,
+          priority: 0,
+          action: { block: {} },
+          statement: {
+            rateBasedStatement: {
+              aggregateKeyType: 'IP',
+              limit: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT,
+              evaluationWindowSec: WEB_APP_API_WEB_ACL_IP_RATE_LIMIT_EVALUATION_WINDOW_SECONDS,
+              scopeDownStatement: {
+                byteMatchStatement: {
+                  fieldToMatch: { uriPath: {} },
+                  positionalConstraint: 'STARTS_WITH',
+                  searchString: `${FRONTEND_API_PATH_PREFIX}/`,
+                  textTransformations: [{ priority: 0, type: 'NONE' }],
+                },
+              },
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+        {
+          name: FRONTEND_WEB_ACL_IP_REPUTATION_RULE_NAME,
+          priority: 1,
+          overrideAction: { none: {} },
+          statement: {
+            managedRuleGroupStatement: {
+              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+              name: WEB_APP_API_WEB_ACL_IP_REPUTATION_MANAGED_RULE_GROUP_NAME,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: FRONTEND_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+        {
+          name: FRONTEND_WEB_ACL_COMMON_RULE_SET_RULE_NAME,
+          priority: 2,
+          overrideAction: { none: {} },
+          statement: {
+            managedRuleGroupStatement: {
+              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+              name: WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: FRONTEND_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+        {
+          name: FRONTEND_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME,
+          priority: 3,
+          overrideAction: { none: {} },
+          statement: {
+            managedRuleGroupStatement: {
+              vendorName: WEB_APP_API_WEB_ACL_MANAGED_RULE_GROUP_VENDOR_NAME,
+              name: WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME,
+            },
+          },
+          visibilityConfig: {
+            cloudWatchMetricsEnabled: true,
+            metricName: FRONTEND_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME,
+            sampledRequestsEnabled: true,
+          },
+        },
+      ],
+    });
+
     const frontendDistribution = new cloudfront.Distribution(this, FRONTEND_DISTRIBUTION_ID, {
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
@@ -357,8 +475,22 @@ export class MathPracsWebAppStack extends cdk.Stack {
           eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
         }],
       },
+      additionalBehaviors: {
+        [FRONTEND_API_PATH_PATTERN]: {
+          origin: new origins.RestApiOrigin(api),
+          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          functionAssociations: [{
+            function: frontendApiRequestFunction,
+            eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+          }],
+        },
+      },
       domainNames: [frontendDomainName],
       certificate: frontendCertificate,
+      webAclId: frontendWebAcl.attrArn,
       defaultRootObject: 'index.html',
       errorResponses: [403, 404].map((httpStatus) => ({
         httpStatus,

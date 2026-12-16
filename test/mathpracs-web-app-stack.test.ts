@@ -194,3 +194,60 @@ test('allows only the stage domain as the browser origin', () => {
   expect(allowedOrigins.length).toBeGreaterThan(0);
   allowedOrigins.forEach((origin) => expect(origin).toBe('https://beta.app.mathpracs.com'));
 });
+
+test('serves the API under /api without caching and turns the ID token cookie into the Authorization header', () => {
+  const distributions = template.findResources('AWS::CloudFront::Distribution');
+  const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
+  const apiBehavior = config.CacheBehaviors.find((behavior: any) => behavior.PathPattern === '/api/*');
+  expect(apiBehavior).toBeDefined();
+  expect(apiBehavior.ViewerProtocolPolicy).toBe('https-only');
+  expect(apiBehavior.CachePolicyId).toBe('4135ea2d-6df8-44a3-9df3-4b5a84be39ad');
+  expect(apiBehavior.OriginRequestPolicyId).toBe('b689b0a8-53d0-40ab-baf2-68738e2966ac');
+  expect(apiBehavior.FunctionAssociations).toEqual([
+    { EventType: 'viewer-request', FunctionARN: { 'Fn::GetAtt': [expect.stringMatching(/^FrontendApiRequestFunction/), 'FunctionARN'] } },
+  ]);
+
+  const apiFunctions = template.findResources('AWS::CloudFront::Function', {
+    Properties: { Name: 'mathpracs-web-app-frontend-api-request' },
+  });
+  const apiFunctionCode = (Object.values(apiFunctions)[0] as any).Properties.FunctionCode;
+  expect(apiFunctionCode).toContain('request.uri = request.uri.substring(4)');
+  expect(apiFunctionCode).toContain("request.cookies['__Host-id_token']");
+  expect(apiFunctionCode).toContain('delete request.headers.authorization');
+});
+
+test('protects the CloudFront distribution with WAF, rate limiting only /api requests per visitor IP', () => {
+  template.hasResourceProperties('AWS::WAFv2::WebACL', {
+    Name: 'mathpracs-web-app-frontend-web-acl',
+    Scope: 'CLOUDFRONT',
+    Rules: Match.arrayWith([
+      Match.objectLike({
+        Name: 'mathpracs-web-app-frontend-api-ip-rate-limit',
+        Action: { Block: {} },
+        Statement: {
+          RateBasedStatement: Match.objectLike({
+            AggregateKeyType: 'IP',
+            Limit: 50,
+            ScopeDownStatement: {
+              ByteMatchStatement: Match.objectLike({ PositionalConstraint: 'STARTS_WITH', SearchString: '/api/' }),
+            },
+          }),
+        },
+      }),
+      Match.objectLike({ Name: 'mathpracs-web-app-frontend-ip-reputation' }),
+      Match.objectLike({ Name: 'mathpracs-web-app-frontend-common-rule-set' }),
+      Match.objectLike({ Name: 'mathpracs-web-app-frontend-known-bad-inputs' }),
+    ]),
+  });
+
+  const distributions = template.findResources('AWS::CloudFront::Distribution');
+  const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
+  expect(config.WebACLId).toBeDefined();
+});
+
+test('issues ID tokens that last 5 minutes', () => {
+  template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+    IdTokenValidity: 5,
+    TokenValidityUnits: Match.objectLike({ IdToken: 'minutes' }),
+  });
+});

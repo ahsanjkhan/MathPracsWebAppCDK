@@ -14,6 +14,11 @@ export const FRONTEND_DOMAIN_NAMES_BY_ACCOUNT: Record<string, string> = {
 export const FRONTEND_CERTIFICATE_ID = 'FrontendCertificate';
 export const FRONTEND_REDIRECT_FUNCTION_ID = 'FrontendRedirectFunction';
 export const FRONTEND_REDIRECT_FUNCTION_NAME = 'mathpracs-web-app-frontend-redirect';
+export const FRONTEND_API_PATH_PATTERN = '/api/*';
+export const FRONTEND_API_PATH_PREFIX = '/api';
+export const FRONTEND_API_REQUEST_FUNCTION_ID = 'FrontendApiRequestFunction';
+export const FRONTEND_API_REQUEST_FUNCTION_NAME = 'mathpracs-web-app-frontend-api-request';
+export const ID_TOKEN_COOKIE_NAME = '__Host-id_token';
 
 export const FRONTEND_DEPLOYMENT_ID = 'FrontendDeployment';
 export const FRONTEND_DEPLOYMENT_SOURCE = '../MathPracsWebApp/frontend/dist';
@@ -61,7 +66,7 @@ export const USER_POOL_CLIENT_NAME = 'mathpracs-web-app-client';
 export const USER_POOL_CLIENT_ID = 'UserPoolClient';
 export const USER_POOL_CLIENT_SECRET_ARN_ATTRIBUTE = 'ClientSecretArn';
 export const USER_POOL_CLIENT_PUBLISH_SECRETS_IN_SECRETS_MANAGER_PROPERTY = 'PublishSecretsInAWSSecretsManager';
-export const USER_POOL_CLIENT_ID_TOKEN_VALIDITY = cdk.Duration.hours(1);
+export const USER_POOL_CLIENT_ID_TOKEN_VALIDITY = cdk.Duration.minutes(5);
 export const USER_POOL_CLIENT_ACCESS_TOKEN_VALIDITY = cdk.Duration.hours(1);
 export const USER_POOL_CLIENT_REFRESH_TOKEN_VALIDITY = cdk.Duration.days(14);
 
@@ -233,6 +238,18 @@ export const WEB_APP_API_WEB_ACL_COMMON_RULE_SET_MANAGED_RULE_GROUP_NAME = 'AWSM
 export const WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME = 'mathpracs-web-app-api-known-bad-inputs';
 export const WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME = 'MathPracsWebAppApiKnownBadInputs';
 export const WEB_APP_API_WEB_ACL_KNOWN_BAD_INPUTS_MANAGED_RULE_GROUP_NAME = 'AWSManagedRulesKnownBadInputsRuleSet';
+
+export const FRONTEND_WEB_ACL_NAME = 'mathpracs-web-app-frontend-web-acl';
+export const FRONTEND_WEB_ACL_ID = 'FrontendWebAcl';
+export const FRONTEND_WEB_ACL_METRIC_NAME = 'MathPracsWebAppFrontendWebAcl';
+export const FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_NAME = 'mathpracs-web-app-frontend-api-ip-rate-limit';
+export const FRONTEND_WEB_ACL_API_IP_RATE_LIMIT_RULE_METRIC_NAME = 'MathPracsWebAppFrontendApiIpRateLimit';
+export const FRONTEND_WEB_ACL_IP_REPUTATION_RULE_NAME = 'mathpracs-web-app-frontend-ip-reputation';
+export const FRONTEND_WEB_ACL_IP_REPUTATION_RULE_METRIC_NAME = 'MathPracsWebAppFrontendIpReputation';
+export const FRONTEND_WEB_ACL_COMMON_RULE_SET_RULE_NAME = 'mathpracs-web-app-frontend-common-rule-set';
+export const FRONTEND_WEB_ACL_COMMON_RULE_SET_RULE_METRIC_NAME = 'MathPracsWebAppFrontendCommonRuleSet';
+export const FRONTEND_WEB_ACL_KNOWN_BAD_INPUTS_RULE_NAME = 'mathpracs-web-app-frontend-known-bad-inputs';
+export const FRONTEND_WEB_ACL_KNOWN_BAD_INPUTS_RULE_METRIC_NAME = 'MathPracsWebAppFrontendKnownBadInputs';
 
 export const CFN_OUTPUT_API_URL_ID = 'ApiUrl';
 export const CFN_OUTPUT_API_URL_DESCRIPTION = 'API Gateway URL for the web app';
