@@ -286,3 +286,15 @@ export const WARMUP_EVENT_KEY = 'warmup';
 export const METRICS_NAMESPACE = 'MathPracs/WebApp';
 
 export const LAMBDA_LOG_RETENTION = logs.RetentionDays.SIX_MONTHS;
+
+export const APP_DOMAIN_NAME = 'app.mathpracs.com';
+export const BETA_APP_DOMAIN_NAME = 'beta.app.mathpracs.com';
+export const APP_HOSTED_ZONE_ID = 'AppHostedZone';
+export const APP_HOSTED_ZONE_ID_EXPORT_NAME = 'MathPracsWebApp-AppHostedZone-Id';
+export const DNS_DELEGATION_ROLE_NAME = 'mathpracs-web-app-dns-delegation-role';
+export const DNS_DELEGATION_ROLE_ID = 'DnsDelegationRole';
+export const DNS_DELEGATION_TRUSTED_ACCOUNT = '655383751455';
+export const CFN_OUTPUT_APP_NAME_SERVERS_ID = 'AppNameServers';
+export const CFN_OUTPUT_APP_NAME_SERVERS_DESCRIPTION = 'Name servers for app.mathpracs.com, added as NS records in Hostinger';
+export const CFN_OUTPUT_APP_HOSTED_ZONE_ID_ID = 'AppHostedZoneId';
+export const CFN_OUTPUT_APP_HOSTED_ZONE_ID_DESCRIPTION = 'Route 53 hosted zone ID for app.mathpracs.com';

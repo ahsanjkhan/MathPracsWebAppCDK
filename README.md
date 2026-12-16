@@ -20,15 +20,16 @@ This uses the power of AWS Cloud Development Kit (CDK) to create the following i
 10. AWS CloudWatch Logs for every Lambda, kept for 6 months. AWS CloudWatch Alarms that notify an AWS SNS Topic, whose alarm notifier Lambda posts to Discord: one alarm per failure reason (any occurrence in a minute) for every metric the Lambdas emit, plus a phone number got locked, more than 20 incorrect login codes in an hour, and more than 20 failed Cloudflare Turnstile checks in an hour. A unit test fails if any metric in the MathPracsWebApp Lambdas has no alarm
 11. A manually created AWS SecretsManager secret (`mathpracs-web-app-twilio-credentials`) holding a Twilio Restricted API key that can only use Twilio Verify, one key per stage
 12. Cloudflare Turnstile bot check on the login page, one widget per stage. The send login code Lambda checks the token with Cloudflare before texting a code, using the secret key from a manually created AWS SecretsManager secret (`mathpracs-web-app-turnstile-credentials`); the public site keys are in `config/constants.ts`
-13. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2, StudentsV2, TutorsV2, Transactions and Sessions DynamoDB Tables, plus the Sessions table's `summary-utcStart-index`, and Discord Secrets)
+13. AWS Route 53 public hosted zone for `app.mathpracs.com` in the Prod account (`MathPracsWebAppDnsStack`, kept if the stack is deleted), with an IAM role (`mathpracs-web-app-dns-delegation-role`) that only the Beta account can assume, and only to add or remove the NS record delegating `beta.app.mathpracs.com` to the Beta account
+14. Cross-stack imports from MathPracs-TutoringManagement-CDK (StudentsMetadataV2, StudentsV2, TutorsV2, Transactions and Sessions DynamoDB Tables, plus the Sessions table's `summary-utcStart-index`, and Discord Secrets)
 
 ### What Are The Components
 
-AWS CodePipeline, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS EventBridge, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API, Cloudflare Turnstile.
+AWS CodePipeline, AWS Route 53, AWS S3, AWS CloudFront, AWS API Gateway, AWS WAF, AWS CloudWatch, AWS SNS, AWS SQS, AWS EventBridge, AWS Cognito, AWS Lambda, AWS DynamoDB, AWS SecretsManager, Twilio Verify API, Cloudflare Turnstile.
 
 ### Multi-Account Pipeline
 
-The pipeline deploys to **Beta** (655383751455) first, then **Prod** (786802935034). Both accounts are in `us-east-1`.
+The pipeline first deploys the DNS stack (`MathPracsWebAppDnsStack`) to **Prod** (786802935034), so the `app.mathpracs.com` hosted zone and delegation role exist before Beta needs them. It then deploys the web app to **Beta** (655383751455), then **Prod**. Both accounts are in `us-east-1`.
 
 ### How To Deploy
 
@@ -118,6 +119,18 @@ This stack imports shared resources from [MathPracs-TutoringManagement-CDK](http
 - Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
 
 **That stack must be deployed first** in the target account.
+
+#### Post-Deploy: Hostinger Name Servers
+
+`mathpracs.com`'s DNS is managed in Hostinger. Do this once, after the pipeline first deploys `MathPracsWebAppDnsStack`:
+1. Get the hosted zone's name servers (with prod account creds exported):
+   ```bash
+   aws cloudformation describe-stacks --stack-name MathPracsWebAppDnsStack --query "Stacks[0].Outputs[?OutputKey=='AppNameServers'].OutputValue" --output text
+   ```
+2. In Hostinger's DNS editor for `mathpracs.com`, add 4 `NS` records with name `app`, one per name server.
+3. Check that the delegation works: `dig +short NS app.mathpracs.com` should list the same 4 name servers.
+
+If the hosted zone is ever recreated, its name servers change and these records must be updated.
 
 #### Post-Deploy: Discord Alarms Channel
 
