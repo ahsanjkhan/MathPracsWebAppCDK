@@ -272,3 +272,10 @@ test('never rewrites error responses, so API errors reach the frontend unchanged
   const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
   expect(config.CustomErrorResponses).toBeUndefined();
 });
+
+test('expires login attempt records automatically', () => {
+  template.hasResourceProperties('AWS::DynamoDB::Table', {
+    TableName: 'mathpracs-web-app-login-attempts',
+    TimeToLiveSpecification: { AttributeName: 'expiresAt', Enabled: true },
+  });
+});

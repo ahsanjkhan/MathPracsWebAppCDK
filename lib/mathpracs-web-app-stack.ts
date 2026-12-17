@@ -65,6 +65,7 @@ import {
   TWILIO_CREDENTIALS_SECRET_NAME,
   TWILIO_CREDENTIALS_SECRET_ID,
   LOGIN_ATTEMPTS_TABLE_NAME,
+  LOGIN_ATTEMPTS_TABLE_TIME_TO_LIVE_ATTRIBUTE,
   LOGIN_ATTEMPTS_TABLE_ID,
   SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
   VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_LOGIN_ATTEMPTS_TABLE_NAME,
@@ -118,6 +119,7 @@ import {
   AUTH_CHALLENGE_LAMBDA_ENV_VAR_KEY_VERIFY_SERVICE_SID,
   SEND_LOGIN_CODE_LAMBDA_NAME,
   SEND_LOGIN_CODE_LAMBDA_ID,
+  SEND_LOGIN_CODE_LAMBDA_BUNDLING_ASSET_EXCLUDES,
   SEND_LOGIN_CODE_LAMBDA_RUNTIME,
   SEND_LOGIN_CODE_LAMBDA_ENTRY,
   SEND_LOGIN_CODE_LAMBDA_HANDLER,
@@ -129,6 +131,7 @@ import {
   SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_RATE,
   VERIFY_LOGIN_CODE_LAMBDA_NAME,
   VERIFY_LOGIN_CODE_LAMBDA_ID,
+  VERIFY_LOGIN_CODE_LAMBDA_BUNDLING_ASSET_EXCLUDES,
   VERIFY_LOGIN_CODE_LAMBDA_RUNTIME,
   VERIFY_LOGIN_CODE_LAMBDA_ENTRY,
   VERIFY_LOGIN_CODE_LAMBDA_HANDLER,
@@ -515,6 +518,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       tableName: LOGIN_ATTEMPTS_TABLE_NAME,
       partitionKey: { name: 'phoneNumber', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: LOGIN_ATTEMPTS_TABLE_TIME_TO_LIVE_ATTRIBUTE,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
@@ -626,6 +630,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
       logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: SEND_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+      bundling: { assetExcludes: SEND_LOGIN_CODE_LAMBDA_BUNDLING_ASSET_EXCLUDES },
     });
 
     const sendLoginCodeWarmupScheduleRule = new events.Rule(this, SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID, {
@@ -646,7 +651,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     sendLoginCodeLambda.addEnvironment(IMPORTED_SEND_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
 
     sendLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['dynamodb:GetItem'],
+      actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
       resources: [loginAttemptsTable.tableArn]
     }));
 
@@ -675,6 +680,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       memorySize: VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE,
       logRetention: LAMBDA_LOG_RETENTION,
       reservedConcurrentExecutions: VERIFY_LOGIN_CODE_LAMBDA_RESERVED_CONCURRENCY,
+      bundling: { assetExcludes: VERIFY_LOGIN_CODE_LAMBDA_BUNDLING_ASSET_EXCLUDES },
     });
 
     const verifyLoginCodeWarmupScheduleRule = new events.Rule(this, VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID, {
@@ -694,7 +700,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     verifyLoginCodeLambda.addEnvironment(IMPORTED_VERIFY_LOGIN_CODE_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
 
     verifyLoginCodeLambda.addToRolePolicy(new iam.PolicyStatement({
-      actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+      actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
       resources: [loginAttemptsTable.tableArn]
     }));
 
