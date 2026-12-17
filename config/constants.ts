@@ -57,6 +57,7 @@ export const TURNSTILE_SITE_KEYS_BY_ACCOUNT: Record<string, string> = {
 };
 
 export const LOGIN_ATTEMPTS_TABLE_NAME = 'mathpracs-web-app-login-attempts';
+export const LOGIN_ATTEMPTS_TABLE_TIME_TO_LIVE_ATTRIBUTE = 'expiresAt';
 export const LOGIN_ATTEMPTS_TABLE_ID = 'LoginAttemptsTable';
 
 export const USER_POOL_NAME = 'mathpracs-web-app-users';
@@ -119,6 +120,7 @@ export const SEND_LOGIN_CODE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/send_log
 export const SEND_LOGIN_CODE_LAMBDA_HANDLER = 'lambda_handler';
 export const SEND_LOGIN_CODE_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
 export const SEND_LOGIN_CODE_LAMBDA_MEMORY_SIZE = 256;
+export const SEND_LOGIN_CODE_LAMBDA_BUNDLING_ASSET_EXCLUDES = ['tests', 'pytest.ini', '.venv', '.pytest_cache', 'requirements.in', 'requirements-dev.in', 'requirements-dev.txt'];
 export const SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_NAME = 'mathpracs-web-app-send-login-code-warmup-schedule';
 export const SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID = 'SendLoginCodeWarmupSchedule';
 export const SEND_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION = 'Invokes the send login code Lambda every minute to keep it warm';
@@ -138,6 +140,7 @@ export const VERIFY_LOGIN_CODE_LAMBDA_ENTRY = '../MathPracsWebApp/backend/verify
 export const VERIFY_LOGIN_CODE_LAMBDA_HANDLER = 'lambda_handler';
 export const VERIFY_LOGIN_CODE_LAMBDA_TIMEOUT = cdk.Duration.seconds(10);
 export const VERIFY_LOGIN_CODE_LAMBDA_MEMORY_SIZE = 256;
+export const VERIFY_LOGIN_CODE_LAMBDA_BUNDLING_ASSET_EXCLUDES = ['tests', 'pytest.ini', '.venv', '.pytest_cache', 'requirements.in', 'requirements-dev.in', 'requirements-dev.txt'];
 export const VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_NAME = 'mathpracs-web-app-verify-login-code-warmup-schedule';
 export const VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_ID = 'VerifyLoginCodeWarmupSchedule';
 export const VERIFY_LOGIN_CODE_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION = 'Invokes the verify login code Lambda every minute to keep it warm';
@@ -292,7 +295,7 @@ export const ALARM_FAILURE_THRESHOLD = 1;
 export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; namePrefix: string }[] = [
   { metricName: 'APIFailure', reasons: ['TurnstileSiteverifyFailed', 'TwilioVerificationCheckFailed', 'TwilioVerificationSendFailed', 'TwilioVerifyRateLimitSetupFailed', 'TwilioVerifyServiceCreateFailed', 'TwilioVerifyServiceDeleteFailed', 'TwilioVerifyServiceUpdateFailed'], namePrefix: 'api-failure' },
   { metricName: 'CognitoFailure', reasons: ['AuthChallengeTriggerFailed', 'CreateUserFailed'], namePrefix: 'cognito-failure' },
-  { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
+  { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'RecordCodeSentException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
   { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException'], namePrefix: 'student-info-ddb' },
   { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
   { metricName: 'TutorInfoDDB', reasons: ['GetTutorException'], namePrefix: 'tutor-info-ddb' },
