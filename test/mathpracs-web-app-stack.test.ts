@@ -244,7 +244,11 @@ test('protects the CloudFront distribution with WAF, rate limiting only /api req
             AggregateKeyType: 'IP',
             Limit: 50,
             ScopeDownStatement: {
-              ByteMatchStatement: Match.objectLike({ PositionalConstraint: 'STARTS_WITH', SearchString: '/api/' }),
+              ByteMatchStatement: Match.objectLike({
+                PositionalConstraint: 'STARTS_WITH',
+                SearchString: '/api/',
+                TextTransformations: [{ Priority: 0, Type: 'URL_DECODE' }, { Priority: 1, Type: 'NORMALIZE_PATH' }],
+              }),
             },
           }),
         },
@@ -278,4 +282,34 @@ test('expires login attempt records automatically', () => {
     TableName: 'mathpracs-web-app-login-attempts',
     TimeToLiveSpecification: { AttributeName: 'expiresAt', Enabled: true },
   });
+});
+
+test('rejects API POSTs that are not JSON, so other sites cannot submit forms to the login endpoints', () => {
+  const apiFunctions = template.findResources('AWS::CloudFront::Function', {
+    Properties: { Name: 'mathpracs-web-app-frontend-api-request' },
+  });
+  const apiFunctionCode = (Object.values(apiFunctions)[0] as any).Properties.FunctionCode;
+  expect(apiFunctionCode).toContain("if (request.method === 'POST')");
+  expect(apiFunctionCode).toContain("!== 'application/json'");
+  expect(apiFunctionCode).toContain('statusCode: 415');
+});
+
+test('adds security headers and no-store to every API response', () => {
+  template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
+    ResponseHeadersPolicyConfig: Match.objectLike({
+      Name: 'mathpracs-web-app-api-security-headers',
+      SecurityHeadersConfig: Match.objectLike({
+        ContentSecurityPolicy: { ContentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'", Override: true },
+        ContentTypeOptions: { Override: true },
+        FrameOptions: { FrameOption: 'DENY', Override: true },
+        StrictTransportSecurity: Match.objectLike({ Override: true }),
+      }),
+      CustomHeadersConfig: { Items: [{ Header: 'Cache-Control', Value: 'no-store', Override: true }] },
+    }),
+  });
+
+  const distributions = template.findResources('AWS::CloudFront::Distribution');
+  const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
+  const apiBehavior = config.CacheBehaviors.find((behavior: any) => behavior.PathPattern === '/api/*');
+  expect(apiBehavior.ResponseHeadersPolicyId).toEqual({ Ref: expect.stringMatching(/^ApiResponseHeadersPolicy/) });
 });

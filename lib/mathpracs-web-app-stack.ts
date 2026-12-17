@@ -56,6 +56,11 @@ import {
   FRONTEND_CONFIG_FILE_NAME,
   FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
   FRONTEND_RESPONSE_HEADERS_POLICY_ID,
+  API_RESPONSE_HEADERS_POLICY_NAME,
+  API_RESPONSE_HEADERS_POLICY_ID,
+  API_CONTENT_SECURITY_POLICY,
+  API_CACHE_CONTROL,
+  API_ALLOWED_POST_CONTENT_TYPE,
   FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE,
   FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
@@ -369,11 +374,31 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
     });
 
+    const apiResponseHeadersPolicy = new cloudfront.ResponseHeadersPolicy(this, API_RESPONSE_HEADERS_POLICY_ID, {
+      responseHeadersPolicyName: API_RESPONSE_HEADERS_POLICY_NAME,
+      securityHeadersBehavior: {
+        contentSecurityPolicy: { contentSecurityPolicy: API_CONTENT_SECURITY_POLICY, override: true },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
+        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER, override: true },
+        strictTransportSecurity: { accessControlMaxAge: FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE, override: true },
+      },
+      customHeadersBehavior: {
+        customHeaders: [{ header: 'Cache-Control', value: API_CACHE_CONTROL, override: true }],
+      },
+    });
+
     const frontendApiRequestFunction = new cloudfront.Function(this, FRONTEND_API_REQUEST_FUNCTION_ID, {
       functionName: FRONTEND_API_REQUEST_FUNCTION_NAME,
       runtime: cloudfront.FunctionRuntime.JS_2_0,
       code: cloudfront.FunctionCode.fromInline(`function handler(event) {
   var request = event.request;
+  if (request.method === 'POST') {
+    var contentType = request.headers['content-type'];
+    if (!contentType || contentType.value.split(';')[0].trim().toLowerCase() !== '${API_ALLOWED_POST_CONTENT_TYPE}') {
+      return { statusCode: 415, statusDescription: 'Unsupported Media Type' };
+    }
+  }
   request.uri = request.uri.substring(${FRONTEND_API_PATH_PREFIX.length}) || '/';
   var idToken = request.cookies['${ID_TOKEN_COOKIE_NAME}'];
   if (idToken) {
@@ -409,7 +434,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
                   fieldToMatch: { uriPath: {} },
                   positionalConstraint: 'STARTS_WITH',
                   searchString: `${FRONTEND_API_PATH_PREFIX}/`,
-                  textTransformations: [{ priority: 0, type: 'NONE' }],
+                  textTransformations: [{ priority: 0, type: 'URL_DECODE' }, { priority: 1, type: 'NORMALIZE_PATH' }],
                 },
               },
             },
@@ -490,6 +515,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          responseHeadersPolicy: apiResponseHeadersPolicy,
           functionAssociations: [{
             function: frontendApiRequestFunction,
             eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
