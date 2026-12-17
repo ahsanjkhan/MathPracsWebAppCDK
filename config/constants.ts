@@ -27,6 +27,11 @@ export const FRONTEND_CONFIG_FILE_NAME = 'config.json';
 
 export const FRONTEND_RESPONSE_HEADERS_POLICY_NAME = 'mathpracs-web-app-frontend-security-headers';
 export const FRONTEND_RESPONSE_HEADERS_POLICY_ID = 'FrontendResponseHeadersPolicy';
+export const API_RESPONSE_HEADERS_POLICY_NAME = 'mathpracs-web-app-api-security-headers';
+export const API_RESPONSE_HEADERS_POLICY_ID = 'ApiResponseHeadersPolicy';
+export const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
+export const API_CACHE_CONTROL = 'no-store';
+export const API_ALLOWED_POST_CONTENT_TYPE = 'application/json';
 export const FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE = cdk.Duration.days(365);
 export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
   "default-src 'self'",
