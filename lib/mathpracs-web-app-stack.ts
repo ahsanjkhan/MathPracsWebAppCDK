@@ -259,6 +259,9 @@ import {
   STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
   STUDENTS_API_WARMUP_EVENTBRIDGE_RULE_RATE,
   STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
+  STUDENTS_API_LAMBDA_ENV_VAR_KEY_PAYMENT_DOC_URL_PARAMETER_PREFIX,
+  PAYMENT_DOC_URL_PARAMETER_PREFIX,
+  PAYMENT_DOC_URL_PARAMETER_ARN_RESOURCE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME,
   IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
@@ -858,6 +861,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME, importedTutorsV2TableName);
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME, importedTransactionsTableName);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
+    studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_PAYMENT_DOC_URL_PARAMETER_PREFIX, PAYMENT_DOC_URL_PARAMETER_PREFIX);
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan'],
@@ -890,6 +894,11 @@ export class MathPracsWebAppStack extends cdk.Stack {
         'ForAllValues:StringEquals': { 'dynamodb:Attributes': STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES },
         StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
       }
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['ssm:GetParameter'],
+      resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: PAYMENT_DOC_URL_PARAMETER_ARN_RESOURCE_NAME })]
     }));
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
