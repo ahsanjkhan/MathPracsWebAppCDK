@@ -84,21 +84,40 @@ MathPracsWebApp has its own unit tests; see its README.
       ```
    5. Add the **Site Key** (public) for this account ID to `TURNSTILE_SITE_KEYS_BY_ACCOUNT` in `config/constants.ts`.
 
-6. **Bootstrap CDK in the new account** (with new account creds exported):
+6. **Create the web app's Google login and store it for this stage** (with new account creds exported). The web app changes tutors' Google Calendar events (when parents cancel sessions in the parent portal) with its own login that can only manage calendar events, separate from Tutoring Management's broader one, so either can be revoked alone:
+   1. In the Google Cloud project from [MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)'s **Out-of-Code Setup** (https://console.cloud.google.com), check that the **Google Calendar API** is enabled and that the OAuth consent screen's publishing status is **In production** (refresh tokens from Testing mode expire after 7 days).
+   2. Only once, for both stages: go to **APIs & Services → Credentials → Create credentials → OAuth client ID**, set **Application type** to **Desktop app**, name it `MathPracs Web App`, and click **Create**. Copy the **Client ID** and **Client secret**.
+   3. Get the refresh token (from [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp), cloned next to this repo):
+      ```bash
+      cd ../MathPracsWebApp/scripts
+      python3 -m venv .venv && source .venv/bin/activate
+      pip install --require-hashes -r requirements.txt
+      python get_google_refresh_token.py
+      ```
+      Enter the Desktop client ID and secret, then sign in in the browser with the Google account whose calendars that stage's Tutoring Management syncs, and allow access. It only asks for `calendar.events`. The printed value is the refresh token.
+   4. Store all three values (it asks for the secret and the token without showing them):
+      ```bash
+      read "GC_ID?Client ID: " && read -s "GC_SECRET?Client secret: " && echo && read -s "GC_TOKEN?Refresh token: " && echo \
+        && aws secretsmanager create-secret --name mathpracs-web-app-google-credentials \
+        --description "Google OAuth login (calendar.events only) for the MathPracs web app" \
+        --secret-string "{\"client_id\":\"$GC_ID\",\"client_secret\":\"$GC_SECRET\",\"refresh_token\":\"$GC_TOKEN\"}" --query Name --output text; unset GC_ID GC_SECRET GC_TOKEN
+      ```
+
+7. **Bootstrap CDK in the new account** (with new account creds exported):
    ```bash
    npx cdk bootstrap aws://<NEW_ACCOUNT_ID>/us-east-1 \
      --trust <PIPELINE_ACCOUNT_ID> \
      --cloudformation-execution-policies arn:aws:iam::aws:policy/AdministratorAccess
    ```
 
-7. **Connect GitHub to the pipeline account** (with pipeline/prod account creds exported). Done once per pipeline account and shared by every MathPracs pipeline, so skip it if `/mathpracs/github-connection-arn` already exists:
+8. **Connect GitHub to the pipeline account** (with pipeline/prod account creds exported). Done once per pipeline account and shared by every MathPracs pipeline, so skip it if `/mathpracs/github-connection-arn` already exists:
    - AWS Console → **Developer Tools → Settings → Connections → Create connection** → GitHub, name it `MathPracs-GitHub-Connection`, and install the AWS Connector for GitHub app with access to the MathPracs repos. Wait until its status is **Available**.
    - Store its ARN where the pipeline stacks read it:
      ```bash
      aws ssm put-parameter --name /mathpracs/github-connection-arn --type String --value <CONNECTION_ARN>
      ```
 
-8. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
+9. **Deploy the pipeline stack** (with pipeline/prod account creds exported). This repo and [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned side by side:
    ```bash
    (cd ../MathPracsWebApp/frontend && npm install && npm run build)
    npm install
@@ -215,6 +234,18 @@ Do this if the key may have leaked (with that stage's account creds exported). T
      --secret-string "{\"turnstileSecretKey\":\"$TS_SECRET\"}" --query VersionId --output text; unset TS_SECRET
    ```
 3. Send a login code on that stage's web app to confirm it works.
+
+#### Rotating The Google Login
+
+Do this if the Google login may have leaked, or if Google stopped accepting the refresh token (for example after the Google account's password changed), with that stage's account creds exported:
+1. If it may have leaked, delete the `MathPracs Web App` OAuth client in the Google Cloud Console (**APIs & Services → Credentials**). This invalidates every token it issued, in both stages, without touching Tutoring Management's client. Then create a new one (First-Time Setup step 6.2) and repeat these steps for the other stage too.
+2. Get a new refresh token (First-Time Setup step 6.3).
+3. Put the values in the secret:
+   ```bash
+   read "GC_ID?Client ID: " && read -s "GC_SECRET?Client secret: " && echo && read -s "GC_TOKEN?Refresh token: " && echo \
+     && aws secretsmanager put-secret-value --secret-id mathpracs-web-app-google-credentials \
+     --secret-string "{\"client_id\":\"$GC_ID\",\"client_secret\":\"$GC_SECRET\",\"refresh_token\":\"$GC_TOKEN\"}" --query VersionId --output text; unset GC_ID GC_SECRET GC_TOKEN
+   ```
 
 ### Useful Commands
 
