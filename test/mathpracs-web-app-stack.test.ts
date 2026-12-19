@@ -76,7 +76,11 @@ test('gives the students API Lambda only the read permissions it needs', () => {
   const statements = findStudentsApiPolicyStatements();
   const actions = statements.flatMap((statement) => ([] as string[]).concat(statement.Action)).sort();
 
-  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan']);
+  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan', 'ssm:GetParameter']);
+
+  const parameterResources = statements.filter((statement) => statement.Action === 'ssm:GetParameter').map((statement) => JSON.stringify(statement.Resource));
+  expect(parameterResources).toHaveLength(1);
+  expect(parameterResources[0]).toContain(':parameter/mathpracs/payment-doc-url/*');
 
   const queryResources = statements.filter((statement) => statement.Action === 'dynamodb:Query').map((statement) => JSON.stringify(statement.Resource));
   expect(queryResources.some((resource) => resource.includes('/index/summary-utcStart-index'))).toBe(true);

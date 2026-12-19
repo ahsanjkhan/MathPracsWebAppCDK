@@ -203,6 +203,9 @@ export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_STUDENTS_TABLE_NAME = 'STU
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME = 'SESSIONS_TABLE_NAME';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME = 'TUTORS_TABLE_NAME';
 export const IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME = 'TRANSACTIONS_TABLE_NAME';
+export const STUDENTS_API_LAMBDA_ENV_VAR_KEY_PAYMENT_DOC_URL_PARAMETER_PREFIX = 'PAYMENT_DOC_URL_PARAMETER_PREFIX';
+export const PAYMENT_DOC_URL_PARAMETER_PREFIX = '/mathpracs/payment-doc-url/';
+export const PAYMENT_DOC_URL_PARAMETER_ARN_RESOURCE_NAME = 'mathpracs/payment-doc-url/*';
 export const STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES = ['tutorId', 'tutorName'];
 export const STUDENTS_API_LAMBDA_READABLE_TRANSACTION_ATTRIBUTES = ['studentName', 'transactionKey', 'transactionType', 'amount', 'timestamp'];
 export const IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'summary-utcStart-index';
@@ -310,6 +313,7 @@ export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; name
   { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
   { metricName: 'TutorInfoDDB', reasons: ['GetTutorException'], namePrefix: 'tutor-info-ddb' },
   { metricName: 'TransactionsDDB', reasons: ['QueryTransactionsException'], namePrefix: 'transactions-ddb' },
+  { metricName: 'PaymentDocSSM', reasons: ['GetParameterException'], namePrefix: 'payment-doc-ssm' },
   { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
 ];
 
