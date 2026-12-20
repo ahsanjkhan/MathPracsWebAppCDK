@@ -279,6 +279,47 @@ import {
   WEB_APP_API_COGNITO_AUTHORIZER_NAME,
   WEB_APP_API_COGNITO_AUTHORIZER_ID,
   METRICS_NAMESPACE,
+  SESSION_CANCELLATIONS_TABLE_NAME,
+  SESSION_CANCELLATIONS_TABLE_ID,
+  SESSION_CANCELLATIONS_TABLE_PARTITION_KEY,
+  SESSION_CANCELLATIONS_TABLE_SORT_KEY,
+  GOOGLE_CREDENTIALS_SECRET_NAME,
+  GOOGLE_CREDENTIALS_SECRET_ID,
+  STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME,
+  STUDENTS_API_LAMBDA_READABLE_SESSION_CANCELLATION_ATTRIBUTES,
+  CANCEL_SESSION_LAMBDA_NAME,
+  CANCEL_SESSION_LAMBDA_ID,
+  CANCEL_SESSION_LAMBDA_RUNTIME,
+  CANCEL_SESSION_LAMBDA_ENTRY,
+  CANCEL_SESSION_LAMBDA_HANDLER,
+  CANCEL_SESSION_LAMBDA_TIMEOUT,
+  CANCEL_SESSION_LAMBDA_MEMORY_SIZE,
+  CANCEL_SESSION_LAMBDA_RESERVED_CONCURRENCY,
+  CANCEL_SESSION_LAMBDA_BUNDLING_ASSET_EXCLUDES,
+  CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_NAME,
+  CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_ID,
+  CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+  CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_RATE,
+  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME,
+  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
+  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_GOOGLE_CREDENTIALS_SECRET_NAME,
+  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN,
+  IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
+  IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
+  IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME,
+  IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_METADATA_TABLE_NAME,
+  CANCEL_SESSION_LAMBDA_WRITABLE_STUDENT_METADATA_ATTRIBUTES,
+  CANCEL_SESSION_LAMBDA_READABLE_TUTOR_ATTRIBUTES,
+  CANCEL_SESSION_LAMBDA_READABLE_TUTOR_METADATA_ATTRIBUTES,
+  CANCEL_SESSION_LAMBDA_ALLOWED_RETURN_VALUES,
+  WEB_APP_API_SESSION_ID_PATH,
+  WEB_APP_API_CANCEL_PATH,
+  ALARM_CANCEL_SESSION_LAMBDA_ERRORS_ID,
+  ALARM_CANCEL_SESSION_LAMBDA_ERRORS_NAME,
+  ALARM_CANCEL_SESSION_LAMBDA_ERRORS_DESCRIPTION,
+  ALARM_CANCEL_SESSION_LAMBDA_ERRORS_PERIOD,
+  ALARM_CANCEL_SESSION_LAMBDA_ERRORS_THRESHOLD,
 } from "../config/constants";
 
 export class MathPracsWebAppStack extends cdk.Stack {
@@ -299,12 +340,17 @@ export class MathPracsWebAppStack extends cdk.Stack {
     const tutorsV2TableArn = cdk.Fn.importValue('MathPracs-TutorsV2Table-Arn');
     const importedTutorsV2TableName = dynamodb.Table.fromTableArn(this, 'TutorsV2TableName', tutorsV2TableArn).tableName;
 
+    const tutorsMetadataV2TableArn = cdk.Fn.importValue('MathPracs-TutorsMetadataV2Table-Arn');
+    const importedTutorsMetadataV2TableName = dynamodb.Table.fromTableArn(this, 'TutorsMetadataV2TableName', tutorsMetadataV2TableArn).tableName;
+
     const transactionsTableArn = cdk.Fn.importValue('MathPracs-TransactionsTable-Arn');
     const importedTransactionsTableName = dynamodb.Table.fromTableArn(this, 'TransactionsTableName', transactionsTableArn).tableName;
 
     const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
 
     const turnstileCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TURNSTILE_CREDENTIALS_SECRET_ID, TURNSTILE_CREDENTIALS_SECRET_NAME);
+
+    const googleCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, GOOGLE_CREDENTIALS_SECRET_ID, GOOGLE_CREDENTIALS_SECRET_NAME);
 
     const turnstileSiteKey = TURNSTILE_SITE_KEYS_BY_ACCOUNT[this.account];
     if (!turnstileSiteKey) {
@@ -553,6 +599,14 @@ export class MathPracsWebAppStack extends cdk.Stack {
       partitionKey: { name: 'phoneNumber', type: dynamodb.AttributeType.STRING },
       billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       timeToLiveAttribute: LOGIN_ATTEMPTS_TABLE_TIME_TO_LIVE_ATTRIBUTE,
+      removalPolicy: cdk.RemovalPolicy.RETAIN,
+    });
+
+    const sessionCancellationsTable = new dynamodb.Table(this, SESSION_CANCELLATIONS_TABLE_ID, {
+      tableName: SESSION_CANCELLATIONS_TABLE_NAME,
+      partitionKey: { name: SESSION_CANCELLATIONS_TABLE_PARTITION_KEY, type: dynamodb.AttributeType.STRING },
+      sortKey: { name: SESSION_CANCELLATIONS_TABLE_SORT_KEY, type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
       removalPolicy: cdk.RemovalPolicy.RETAIN,
     });
 
@@ -862,6 +916,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentsApiLambda.addEnvironment(IMPORTED_STUDENTS_API_LAMBDA_ENV_VAR_KEY_TRANSACTIONS_TABLE_NAME, importedTransactionsTableName);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
     studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_PAYMENT_DOC_URL_PARAMETER_PREFIX, PAYMENT_DOC_URL_PARAMETER_PREFIX);
+    studentsApiLambda.addEnvironment(STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME, sessionCancellationsTable.tableName);
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['dynamodb:Scan'],
@@ -897,11 +952,110 @@ export class MathPracsWebAppStack extends cdk.Stack {
     }));
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Query'],
+      resources: [sessionCancellationsTable.tableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': STUDENTS_API_LAMBDA_READABLE_SESSION_CANCELLATION_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }
+    }));
+
+    studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['ssm:GetParameter'],
       resources: [this.formatArn({ service: 'ssm', resource: 'parameter', resourceName: PAYMENT_DOC_URL_PARAMETER_ARN_RESOURCE_NAME })]
     }));
 
     studentsApiLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['cloudwatch:PutMetricData'],
+      resources: ['*'],
+      conditions: {
+        StringEquals: { 'cloudwatch:namespace': METRICS_NAMESPACE }
+      }
+    }));
+
+    const cancelSessionLambda = new python.PythonFunction(this, CANCEL_SESSION_LAMBDA_ID, {
+      functionName: CANCEL_SESSION_LAMBDA_NAME,
+      runtime: CANCEL_SESSION_LAMBDA_RUNTIME,
+      entry: CANCEL_SESSION_LAMBDA_ENTRY,
+      handler: CANCEL_SESSION_LAMBDA_HANDLER,
+      timeout: CANCEL_SESSION_LAMBDA_TIMEOUT,
+      memorySize: CANCEL_SESSION_LAMBDA_MEMORY_SIZE,
+      logRetention: LAMBDA_LOG_RETENTION,
+      reservedConcurrentExecutions: CANCEL_SESSION_LAMBDA_RESERVED_CONCURRENCY,
+      bundling: { assetExcludes: CANCEL_SESSION_LAMBDA_BUNDLING_ASSET_EXCLUDES },
+    });
+
+    const cancelSessionWarmupScheduleRule = new events.Rule(this, CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_ID, {
+      ruleName: CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_NAME,
+      description: CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION,
+      schedule: events.Schedule.rate(CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_RATE),
+    });
+
+    cancelSessionWarmupScheduleRule.addTarget(new targets.LambdaFunction(cancelSessionLambda, {
+      event: events.RuleTargetInput.fromObject({ [WARMUP_EVENT_KEY]: true }),
+    }));
+
+    cancelSessionLambda.addEnvironment(IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME, importedStudentsMetadataV2TableName);
+    cancelSessionLambda.addEnvironment(IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME, importedSessionsTableName);
+    cancelSessionLambda.addEnvironment(IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME, importedTutorsV2TableName);
+    cancelSessionLambda.addEnvironment(IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_METADATA_TABLE_NAME, importedTutorsMetadataV2TableName);
+    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME, sessionCancellationsTable.tableName);
+    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
+    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_GOOGLE_CREDENTIALS_SECRET_NAME, GOOGLE_CREDENTIALS_SECRET_NAME);
+    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN, discordSecretsArn);
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Scan'],
+      resources: [studentsMetadataV2TableArn]
+    }));
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem', 'dynamodb:UpdateItem'],
+      resources: [studentsMetadataV2TableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': CANCEL_SESSION_LAMBDA_WRITABLE_STUDENT_METADATA_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES', 'dynamodb:ReturnValues': CANCEL_SESSION_LAMBDA_ALLOWED_RETURN_VALUES },
+      }
+    }));
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:Query'],
+      resources: [`${sessionsTableArn}/index/${IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME}`]
+    }));
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [tutorsV2TableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': CANCEL_SESSION_LAMBDA_READABLE_TUTOR_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }
+    }));
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [tutorsMetadataV2TableArn],
+      conditions: {
+        'ForAllValues:StringEquals': { 'dynamodb:Attributes': CANCEL_SESSION_LAMBDA_READABLE_TUTOR_METADATA_ATTRIBUTES },
+        StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+      }
+    }));
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'],
+      resources: [sessionCancellationsTable.tableArn]
+    }));
+
+    googleCredentialsSecret.grantRead(cancelSessionLambda);
+    twilioCredentialsSecret.grantRead(cancelSessionLambda);
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [discordSecretsArn]
+    }));
+
+    cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['cloudwatch:PutMetricData'],
       resources: ['*'],
       conditions: {
@@ -931,6 +1085,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     const studentSessionsResource = studentResource.addResource(WEB_APP_API_SESSIONS_PATH);
     studentSessionsResource.addResource(WEB_APP_API_UPCOMING_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
     studentSessionsResource.addResource(WEB_APP_API_HISTORY_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
+    studentSessionsResource.addResource(WEB_APP_API_SESSION_ID_PATH).addResource(WEB_APP_API_CANCEL_PATH).addMethod('POST', new apigateway.LambdaIntegration(cancelSessionLambda), studentsApiMethodOptions);
     studentResource.addResource(WEB_APP_API_PAYMENTS_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
 
     const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
@@ -1051,6 +1206,20 @@ export class MathPracsWebAppStack extends cdk.Stack {
       treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
     });
     turnstileRejectedSpikeAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
+
+    const cancelSessionLambdaErrorsAlarm = new cloudwatch.Alarm(this, ALARM_CANCEL_SESSION_LAMBDA_ERRORS_ID, {
+      alarmName: ALARM_CANCEL_SESSION_LAMBDA_ERRORS_NAME,
+      alarmDescription: ALARM_CANCEL_SESSION_LAMBDA_ERRORS_DESCRIPTION,
+      metric: cancelSessionLambda.metricErrors({
+        statistic: 'Sum',
+        period: ALARM_CANCEL_SESSION_LAMBDA_ERRORS_PERIOD,
+      }),
+      threshold: ALARM_CANCEL_SESSION_LAMBDA_ERRORS_THRESHOLD,
+      evaluationPeriods: 1,
+      comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+    });
+    cancelSessionLambdaErrorsAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
 
     for (const config of ALARM_FAILURE_CONFIG) {
       for (const reason of config.reasons) {

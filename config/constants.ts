@@ -65,6 +65,14 @@ export const LOGIN_ATTEMPTS_TABLE_NAME = 'mathpracs-web-app-login-attempts';
 export const LOGIN_ATTEMPTS_TABLE_TIME_TO_LIVE_ATTRIBUTE = 'expiresAt';
 export const LOGIN_ATTEMPTS_TABLE_ID = 'LoginAttemptsTable';
 
+export const SESSION_CANCELLATIONS_TABLE_NAME = 'mathpracs-web-app-session-cancellations';
+export const SESSION_CANCELLATIONS_TABLE_ID = 'SessionCancellationsTable';
+export const SESSION_CANCELLATIONS_TABLE_PARTITION_KEY = 'studentName';
+export const SESSION_CANCELLATIONS_TABLE_SORT_KEY = 'sessionId';
+
+export const GOOGLE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-google-credentials';
+export const GOOGLE_CREDENTIALS_SECRET_ID = 'GoogleCredentialsSecret';
+
 export const USER_POOL_NAME = 'mathpracs-web-app-users';
 export const USER_POOL_ID = 'UserPool';
 export const USER_POOL_FEATURE_PLAN = cognito.FeaturePlan.LITE;
@@ -208,7 +216,36 @@ export const PAYMENT_DOC_URL_PARAMETER_PREFIX = '/mathpracs/payment-doc-url/';
 export const PAYMENT_DOC_URL_PARAMETER_ARN_RESOURCE_NAME = 'mathpracs/payment-doc-url/*';
 export const STUDENTS_API_LAMBDA_READABLE_TUTOR_ATTRIBUTES = ['tutorId', 'tutorName'];
 export const STUDENTS_API_LAMBDA_READABLE_TRANSACTION_ATTRIBUTES = ['studentName', 'transactionKey', 'transactionType', 'amount', 'timestamp'];
+export const STUDENTS_API_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME = 'SESSION_CANCELLATIONS_TABLE_NAME';
+export const STUDENTS_API_LAMBDA_READABLE_SESSION_CANCELLATION_ATTRIBUTES = ['studentName', 'sessionId'];
 export const IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'summary-utcStart-index';
+
+export const CANCEL_SESSION_LAMBDA_NAME = 'mathpracs-web-app-cancel-session';
+export const CANCEL_SESSION_LAMBDA_ID = 'CancelSessionFunction';
+export const CANCEL_SESSION_LAMBDA_RUNTIME = lambda.Runtime.PYTHON_3_10;
+export const CANCEL_SESSION_LAMBDA_ENTRY = '../MathPracsWebApp/backend/cancel_session';
+export const CANCEL_SESSION_LAMBDA_HANDLER = 'lambda_handler';
+export const CANCEL_SESSION_LAMBDA_TIMEOUT = cdk.Duration.seconds(29);
+export const CANCEL_SESSION_LAMBDA_MEMORY_SIZE = 256;
+export const CANCEL_SESSION_LAMBDA_RESERVED_CONCURRENCY = 10;
+export const CANCEL_SESSION_LAMBDA_BUNDLING_ASSET_EXCLUDES = ['tests', 'pytest.ini', '.venv', '.pytest_cache', 'requirements.in', 'requirements-dev.in', 'requirements-dev.txt'];
+export const CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_NAME = 'mathpracs-web-app-cancel-session-warmup-schedule';
+export const CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_ID = 'CancelSessionWarmupSchedule';
+export const CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_DESCRIPTION = 'Invokes the cancel session Lambda every minute to keep it warm';
+export const CANCEL_SESSION_WARMUP_EVENTBRIDGE_RULE_RATE = cdk.Duration.minutes(1);
+export const CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME = 'SESSION_CANCELLATIONS_TABLE_NAME';
+export const CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME = 'SESSIONS_SUMMARY_UTC_START_INDEX_NAME';
+export const CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_GOOGLE_CREDENTIALS_SECRET_NAME = 'GOOGLE_CREDENTIALS_SECRET_NAME';
+export const CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME = 'TWILIO_CREDENTIALS_SECRET_NAME';
+export const CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN = 'DISCORD_SECRETS_ARN';
+export const IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME = 'STUDENTS_METADATA_TABLE_NAME';
+export const IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME = 'SESSIONS_TABLE_NAME';
+export const IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME = 'TUTORS_TABLE_NAME';
+export const IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_METADATA_TABLE_NAME = 'TUTORS_METADATA_TABLE_NAME';
+export const CANCEL_SESSION_LAMBDA_WRITABLE_STUDENT_METADATA_ATTRIBUTES = ['studentName', 'lateCancellationsUsed'];
+export const CANCEL_SESSION_LAMBDA_READABLE_TUTOR_ATTRIBUTES = ['tutorId', 'tutorName', 'calendarId', 'sessionRemindersDiscordChannelId'];
+export const CANCEL_SESSION_LAMBDA_READABLE_TUTOR_METADATA_ATTRIBUTES = ['tutorId', 'tutorTimezone'];
+export const CANCEL_SESSION_LAMBDA_ALLOWED_RETURN_VALUES = ['NONE', 'UPDATED_OLD', 'UPDATED_NEW'];
 
 export const WEB_APP_API_NAME = 'MathPracs Web App API';
 export const WEB_APP_API_ID = 'WebAppApi';
@@ -226,6 +263,8 @@ export const WEB_APP_API_SESSIONS_PATH = 'sessions';
 export const WEB_APP_API_UPCOMING_PATH = 'upcoming';
 export const WEB_APP_API_HISTORY_PATH = 'history';
 export const WEB_APP_API_PAYMENTS_PATH = 'payments';
+export const WEB_APP_API_SESSION_ID_PATH = '{sessionId}';
+export const WEB_APP_API_CANCEL_PATH = 'cancel';
 export const WEB_APP_API_COGNITO_AUTHORIZER_NAME = 'mathpracs-web-app-cognito-authorizer';
 export const WEB_APP_API_COGNITO_AUTHORIZER_ID = 'WebAppApiCognitoAuthorizer';
 
@@ -302,6 +341,12 @@ export const ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION = 'Web App: more than 20
 export const ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD = cdk.Duration.hours(1);
 export const ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD = 20;
 
+export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_ID = 'CancelSessionLambdaErrorsAlarm';
+export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_NAME = 'mathpracs-web-app-cancel-session-lambda-errors';
+export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_DESCRIPTION = 'Web App: the cancel session Lambda crashed or timed out, so a cancel may have stopped halfway';
+export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_PERIOD = cdk.Duration.minutes(1);
+export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_THRESHOLD = 1;
+
 export const ALARM_FAILURE_NAME_PREFIX = 'mathpracs-web-app';
 export const ALARM_FAILURE_PERIOD = cdk.Duration.minutes(1);
 export const ALARM_FAILURE_THRESHOLD = 1;
@@ -309,9 +354,13 @@ export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; name
   { metricName: 'APIFailure', reasons: ['TurnstileSiteverifyFailed', 'TwilioVerificationCheckFailed', 'TwilioVerificationSendFailed', 'TwilioVerifyRateLimitSetupFailed', 'TwilioVerifyServiceCreateFailed', 'TwilioVerifyServiceDeleteFailed', 'TwilioVerifyServiceUpdateFailed'], namePrefix: 'api-failure' },
   { metricName: 'CognitoFailure', reasons: ['AuthChallengeTriggerFailed', 'CreateUserFailed'], namePrefix: 'cognito-failure' },
   { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'RecordCodeSentException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
-  { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException'], namePrefix: 'student-info-ddb' },
+  { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException', 'GetLateCancellationsException'], namePrefix: 'student-info-ddb' },
   { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
-  { metricName: 'TutorInfoDDB', reasons: ['GetTutorException'], namePrefix: 'tutor-info-ddb' },
+  { metricName: 'TutorInfoDDB', reasons: ['GetTutorException', 'GetTutorMetadataException', 'NoCalendarId', 'NoDiscordChannel', 'UnknownTimezone'], namePrefix: 'tutor-info-ddb' },
+  { metricName: 'SessionCancellationsDDB', reasons: ['GetCancellationException', 'LockException', 'QueryException', 'UnlockException'], namePrefix: 'session-cancellations-ddb' },
+  { metricName: 'GoogleCalendar', reasons: ['CancelEventException'], namePrefix: 'google-calendar' },
+  { metricName: 'TutorDiscord', reasons: ['PostException'], namePrefix: 'tutor-discord' },
+  { metricName: 'ParentText', reasons: ['SendException'], namePrefix: 'parent-text' },
   { metricName: 'TransactionsDDB', reasons: ['QueryTransactionsException'], namePrefix: 'transactions-ddb' },
   { metricName: 'PaymentDocSSM', reasons: ['GetParameterException'], namePrefix: 'payment-doc-ssm' },
   { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
