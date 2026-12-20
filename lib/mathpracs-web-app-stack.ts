@@ -69,6 +69,8 @@ import {
   CFN_OUTPUT_FRONTEND_DISTRIBUTION_DOMAIN_NAME_DESCRIPTION,
   TWILIO_CREDENTIALS_SECRET_NAME,
   TWILIO_CREDENTIALS_SECRET_ID,
+  TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME,
+  TWILIO_MESSAGING_CREDENTIALS_SECRET_ID,
   LOGIN_ATTEMPTS_TABLE_NAME,
   LOGIN_ATTEMPTS_TABLE_TIME_TO_LIVE_ATTRIBUTE,
   LOGIN_ATTEMPTS_TABLE_ID,
@@ -303,7 +305,7 @@ import {
   CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME,
   CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME,
   CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_GOOGLE_CREDENTIALS_SECRET_NAME,
-  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME,
+  CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME,
   CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN,
   IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_STUDENTS_METADATA_TABLE_NAME,
   IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_TABLE_NAME,
@@ -347,6 +349,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
     const importedTransactionsTableName = dynamodb.Table.fromTableArn(this, 'TransactionsTableName', transactionsTableArn).tableName;
 
     const twilioCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_CREDENTIALS_SECRET_ID, TWILIO_CREDENTIALS_SECRET_NAME);
+
+    const twilioMessagingCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TWILIO_MESSAGING_CREDENTIALS_SECRET_ID, TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME);
 
     const turnstileCredentialsSecret = secretsmanager.Secret.fromSecretNameV2(this, TURNSTILE_CREDENTIALS_SECRET_ID, TURNSTILE_CREDENTIALS_SECRET_NAME);
 
@@ -1002,7 +1006,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSION_CANCELLATIONS_TABLE_NAME, sessionCancellationsTable.tableName);
     cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_SESSIONS_SUMMARY_UTC_START_INDEX_NAME, IMPORTED_SESSIONS_SUMMARY_UTC_START_INDEX_NAME);
     cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_GOOGLE_CREDENTIALS_SECRET_NAME, GOOGLE_CREDENTIALS_SECRET_NAME);
-    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_CREDENTIALS_SECRET_NAME, TWILIO_CREDENTIALS_SECRET_NAME);
+    cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME, TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME);
     cancelSessionLambda.addEnvironment(CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_DISCORD_SECRETS_ARN, discordSecretsArn);
 
     cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
@@ -1048,7 +1052,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
     }));
 
     googleCredentialsSecret.grantRead(cancelSessionLambda);
-    twilioCredentialsSecret.grantRead(cancelSessionLambda);
+    twilioMessagingCredentialsSecret.grantRead(cancelSessionLambda);
 
     cancelSessionLambda.addToRolePolicy(new iam.PolicyStatement({
       actions: ['secretsmanager:GetSecretValue'],

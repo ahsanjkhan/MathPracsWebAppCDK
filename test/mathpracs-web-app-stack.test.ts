@@ -363,7 +363,7 @@ test('creates the cancel session Lambda, warmed up every minute, behind the Cogn
         SESSION_CANCELLATIONS_TABLE_NAME: Match.anyValue(),
         SESSIONS_SUMMARY_UTC_START_INDEX_NAME: 'summary-utcStart-index',
         GOOGLE_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-google-credentials',
-        TWILIO_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-twilio-credentials',
+        TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-twilio-messaging-credentials',
         DISCORD_SECRETS_ARN: Match.anyValue(),
       }),
     },
@@ -430,7 +430,8 @@ test('gives the cancel session Lambda only the permissions it needs', () => {
 
   const secretResources = statements.filter((statement) => ([] as string[]).concat(statement.Action).includes('secretsmanager:GetSecretValue')).map((statement) => JSON.stringify(statement.Resource));
   expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-google-credentials-??????'))).toBe(true);
-  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-credentials-??????'))).toBe(true);
+  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-messaging-credentials-??????'))).toBe(true);
+  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-credentials-??????'))).toBe(false);
   expect(secretResources.some((resource) => resource.includes('MathPracs-DiscordCredentials-Arn'))).toBe(true);
 });
 
