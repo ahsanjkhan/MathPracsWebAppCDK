@@ -30,13 +30,15 @@ AWS CodePipeline, AWS Certificate Manager, AWS S3, AWS CloudFront, AWS API Gatew
 
 The pipeline deploys to **Beta** (655383751455) first, then **Prod** (786802935034). Both accounts are in `us-east-1`.
 
+CodePipeline limits the input of a CloudFormation deploy step to 256 MB, and CDK Pipelines by default gives those steps the whole synth output, every bundled Lambda included (it outgrew the limit with the cancel session Lambda). So a `StripAssets` step in the Assets stage copies the synth output without its `asset.*` bundles into a `Templates` artifact, and the Beta and Prod deploy steps read their templates from that; the Assets stage still uploads the bundles from the full synth output. This is the same design as the CDK proposal (https://github.com/aws/aws-cdk/issues/9917, https://github.com/aws/aws-cdk/pull/38954); if CDK ships it as a `templateOnlyDeployArtifact` setting, switch to that. The unit tests check the deploy steps never read the full synth output.
+
 ### How To Deploy
 
 Raising a Pull Request for commits on a feature branch, getting it approved, and squashing and merging into `main` on either this repo or [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) automatically triggers the CodePipeline, which runs the unit tests of both repos, builds the frontend, runs CDK synth, and deploys to Beta then Prod. If any unit test fails, the Synth step fails and nothing is deployed to Beta or Prod.
 
 #### Running The Unit Tests (Required Before Every Pull Request)
 
-Run the unit tests of this repo locally and make sure they pass before raising a Pull Request. They check that key resources exist with the right settings (for example the students API Lambda, its permissions, and the Cognito authorizer on the student data routes). They skip building the Lambda packages, so they run in seconds without Finch, but [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned next to this repo:
+Run the unit tests of this repo locally and make sure they pass before raising a Pull Request. They check that key resources exist with the right settings (for example the students API Lambda, its permissions, the Cognito authorizer on the student data routes, and that the pipeline deploys from the templates-only artifact). They skip building the Lambda packages, so they run in seconds without Finch, but [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp) must be cloned next to this repo:
 ```bash
 npm install
 npm test
