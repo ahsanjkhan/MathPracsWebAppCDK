@@ -36,6 +36,7 @@ export class MathPracsWebAppPipelineStack extends cdk.Stack {
         },
         commands: [
           '(cd ../MathPracsWebApp/backend/students_api && pip install --require-hashes -r requirements-dev.txt && python -m pytest)',
+          '(cd ../MathPracsWebApp/backend/cancel_session && pip install --require-hashes -r requirements-dev.txt && python -m pytest)',
           '(cd ../MathPracsWebApp/backend/send_login_code && pip install --require-hashes -r requirements-dev.txt && python -m pytest)',
           '(cd ../MathPracsWebApp/backend/verify_login_code && pip install --require-hashes -r requirements-dev.txt && python -m pytest)',
           '(cd ../MathPracsWebApp/backend/refresh_login && pip install --require-hashes -r requirements-dev.txt && python -m pytest)',

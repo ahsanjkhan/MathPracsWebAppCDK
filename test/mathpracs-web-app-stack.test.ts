@@ -6,6 +6,7 @@ import { MathPracsWebAppStack } from '../lib/mathpracs-web-app-stack';
 
 const BETA_ACCOUNT = '655383751455';
 const STUDENTS_API_FUNCTION_NAME = 'mathpracs-web-app-students-api';
+const CANCEL_SESSION_FUNCTION_NAME = 'mathpracs-web-app-cancel-session';
 const WEB_APP_BACKEND_DIR = path.join(__dirname, '..', '..', 'MathPracsWebApp', 'backend');
 const EMIT_METRIC_CALL = /emit_metric\("([A-Za-z]+)", "([A-Za-z]+)"\)/g;
 
@@ -13,22 +14,30 @@ const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
 const stack = new MathPracsWebAppStack(app, 'TestStack', { env: { account: BETA_ACCOUNT, region: 'us-east-1' } });
 const template = Template.fromStack(stack);
 
-function findStudentsApiFunctionLogicalId(): string {
+function findFunctionLogicalId(functionName: string): string {
   const functions = template.findResources('AWS::Lambda::Function', {
-    Properties: { FunctionName: STUDENTS_API_FUNCTION_NAME },
+    Properties: { FunctionName: functionName },
   });
   const logicalIds = Object.keys(functions);
   expect(logicalIds).toHaveLength(1);
   return logicalIds[0];
 }
 
-function findStudentsApiPolicyStatements(): { Action: string | string[]; Resource: unknown }[] {
-  const studentsApiFunction = template.toJSON().Resources[findStudentsApiFunctionLogicalId()];
-  const roleLogicalId = studentsApiFunction.Properties.Role['Fn::GetAtt'][0];
+function findPolicyStatements(functionName: string): { Action: string | string[]; Resource: unknown }[] {
+  const lambdaFunction = template.toJSON().Resources[findFunctionLogicalId(functionName)];
+  const roleLogicalId = lambdaFunction.Properties.Role['Fn::GetAtt'][0];
   const policies = template.findResources('AWS::IAM::Policy', {
     Properties: { Roles: [{ Ref: roleLogicalId }] },
   });
   return Object.values(policies).flatMap((policy: any) => policy.Properties.PolicyDocument.Statement);
+}
+
+function findStudentsApiPolicyStatements(): { Action: string | string[]; Resource: unknown }[] {
+  return findPolicyStatements(STUDENTS_API_FUNCTION_NAME);
+}
+
+function findCancelSessionPolicyStatements(): { Action: string | string[]; Resource: unknown }[] {
+  return findPolicyStatements(CANCEL_SESSION_FUNCTION_NAME);
 }
 
 test('creates the students API Lambda with its table and index settings', () => {
@@ -76,7 +85,7 @@ test('gives the students API Lambda only the read permissions it needs', () => {
   const statements = findStudentsApiPolicyStatements();
   const actions = statements.flatMap((statement) => ([] as string[]).concat(statement.Action)).sort();
 
-  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan', 'ssm:GetParameter']);
+  expect(actions).toEqual(['cloudwatch:PutMetricData', 'dynamodb:GetItem', 'dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Query', 'dynamodb:Scan', 'ssm:GetParameter']);
 
   const parameterResources = statements.filter((statement) => statement.Action === 'ssm:GetParameter').map((statement) => JSON.stringify(statement.Resource));
   expect(parameterResources).toHaveLength(1);
@@ -111,7 +120,7 @@ test('has an alarm for every metric the web app Lambdas emit', () => {
   const emittedMetrics = findEmittedMetrics();
   expect(emittedMetrics.length).toBeGreaterThan(0);
 
-  const alarmedMetrics = new Set(Object.values(template.findResources('AWS::CloudWatch::Alarm')).map((alarm: any) => {
+  const alarmedMetrics = new Set(Object.values(template.findResources('AWS::CloudWatch::Alarm', { Properties: { Namespace: 'MathPracs/WebApp' } })).map((alarm: any) => {
     const reason = alarm.Properties.Dimensions.find((dimension: any) => dimension.Name === 'Reason').Value;
     return `${alarm.Properties.MetricName}/${reason}`;
   }));
@@ -134,10 +143,10 @@ test('keeps every web app Lambda log for 6 months', () => {
   const functionNames = Object.values(template.findResources('AWS::Lambda::Function'))
     .map((lambdaFunction: any) => lambdaFunction.Properties.FunctionName)
     .filter((functionName: unknown) => typeof functionName === 'string' && functionName.startsWith('mathpracs-web-app-'));
-  expect(functionNames).toHaveLength(8);
+  expect(functionNames).toHaveLength(9);
 
   const retentions = template.findResources('Custom::LogRetention', { Properties: { RetentionInDays: 180 } });
-  expect(Object.keys(retentions)).toHaveLength(8);
+  expect(Object.keys(retentions)).toHaveLength(9);
 });
 
 test('lets the students API Lambda read only the tutor ID and name from TutorsV2', () => {
@@ -316,4 +325,125 @@ test('adds security headers and no-store to every API response', () => {
   const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
   const apiBehavior = config.CacheBehaviors.find((behavior: any) => behavior.PathPattern === '/api/*');
   expect(apiBehavior.ResponseHeadersPolicyId).toEqual({ Ref: expect.stringMatching(/^ApiResponseHeadersPolicy/) });
+});
+
+test('keeps session cancellations by student and session, never deleted with the stack', () => {
+  template.hasResource('AWS::DynamoDB::Table', {
+    Properties: Match.objectLike({
+      TableName: 'mathpracs-web-app-session-cancellations',
+      KeySchema: [{ AttributeName: 'studentName', KeyType: 'HASH' }, { AttributeName: 'sessionId', KeyType: 'RANGE' }],
+      BillingMode: 'PAY_PER_REQUEST',
+    }),
+    DeletionPolicy: 'Retain',
+  });
+});
+
+test('lets the students API query only the student and session ID of cancellations', () => {
+  const cancellationsStatement: any = findStudentsApiPolicyStatements().find((statement: any) => JSON.stringify(statement.Resource).includes('SessionCancellationsTable'));
+
+  expect(cancellationsStatement.Action).toBe('dynamodb:Query');
+  expect(cancellationsStatement.Condition).toEqual({
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['studentName', 'sessionId'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  });
+});
+
+test('creates the cancel session Lambda, warmed up every minute, behind the Cognito authorizer', () => {
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    FunctionName: CANCEL_SESSION_FUNCTION_NAME,
+    Runtime: 'python3.10',
+    Timeout: 29,
+    ReservedConcurrentExecutions: 10,
+    Environment: {
+      Variables: Match.objectLike({
+        STUDENTS_METADATA_TABLE_NAME: Match.anyValue(),
+        SESSIONS_TABLE_NAME: Match.anyValue(),
+        TUTORS_TABLE_NAME: Match.anyValue(),
+        TUTORS_METADATA_TABLE_NAME: Match.anyValue(),
+        SESSION_CANCELLATIONS_TABLE_NAME: Match.anyValue(),
+        SESSIONS_SUMMARY_UTC_START_INDEX_NAME: 'summary-utcStart-index',
+        GOOGLE_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-google-credentials',
+        TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-twilio-messaging-credentials',
+        DISCORD_SECRETS_ARN: Match.anyValue(),
+      }),
+    },
+  });
+
+  template.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'mathpracs-web-app-cancel-session-warmup-schedule',
+    ScheduleExpression: 'rate(1 minute)',
+    Targets: [Match.objectLike({ Input: JSON.stringify({ warmup: true }) })],
+  });
+
+  template.hasResourceProperties('AWS::ApiGateway::Resource', { PathPart: '{sessionId}' });
+  template.hasResourceProperties('AWS::ApiGateway::Resource', { PathPart: 'cancel' });
+  const postMethods = Object.values(template.findResources('AWS::ApiGateway::Method', { Properties: { HttpMethod: 'POST' } }));
+  const cancelMethods = postMethods.filter((method: any) => JSON.stringify(method.Properties.Integration).includes('CancelSessionFunction'));
+  expect(cancelMethods).toHaveLength(1);
+  expect((cancelMethods[0] as any).Properties.AuthorizationType).toBe('COGNITO_USER_POOLS');
+});
+
+test('gives the cancel session Lambda only the permissions it needs', () => {
+  const statements: any[] = findCancelSessionPolicyStatements();
+  const actions = statements.flatMap((statement) => ([] as string[]).concat(statement.Action)).sort();
+
+  expect(actions).toEqual([
+    'cloudwatch:PutMetricData',
+    'dynamodb:DeleteItem',
+    'dynamodb:GetItem',
+    'dynamodb:GetItem',
+    'dynamodb:GetItem',
+    'dynamodb:GetItem',
+    'dynamodb:PutItem',
+    'dynamodb:Query',
+    'dynamodb:Scan',
+    'dynamodb:UpdateItem',
+    'secretsmanager:DescribeSecret',
+    'secretsmanager:DescribeSecret',
+    'secretsmanager:GetSecretValue',
+    'secretsmanager:GetSecretValue',
+    'secretsmanager:GetSecretValue',
+  ]);
+
+  const statementFor = (resourceText: string) => statements.filter((statement) => JSON.stringify(statement.Resource).includes(resourceText));
+
+  const studentMetadataStatements = statementFor('MathPracs-StudentsMetadataV2Table-Arn');
+  expect(studentMetadataStatements.find((statement) => statement.Action === 'dynamodb:Scan')).toBeDefined();
+  expect(studentMetadataStatements.find((statement) => Array.isArray(statement.Action)).Condition).toEqual({
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['studentName', 'lateCancellationsUsed'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES', 'dynamodb:ReturnValues': ['NONE', 'UPDATED_OLD', 'UPDATED_NEW'] },
+  });
+
+  expect(statementFor('MathPracs-SessionsTable-Arn')[0].Resource).toEqual({ 'Fn::Join': ['', [{ 'Fn::ImportValue': 'MathPracs-SessionsTable-Arn' }, '/index/summary-utcStart-index']] });
+
+  expect(statementFor('MathPracs-TutorsV2Table-Arn')[0].Condition).toEqual({
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['tutorId', 'tutorName', 'calendarId', 'sessionRemindersDiscordChannelId'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  });
+
+  expect(statementFor('MathPracs-TutorsMetadataV2Table-Arn')[0].Condition).toEqual({
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['tutorId', 'tutorTimezone'] },
+    StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  });
+
+  expect(statementFor('SessionCancellationsTable')[0].Action).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem']);
+
+  const secretResources = statements.filter((statement) => ([] as string[]).concat(statement.Action).includes('secretsmanager:GetSecretValue')).map((statement) => JSON.stringify(statement.Resource));
+  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-google-credentials-??????'))).toBe(true);
+  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-messaging-credentials-??????'))).toBe(true);
+  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-credentials-??????'))).toBe(false);
+  expect(secretResources.some((resource) => resource.includes('MathPracs-DiscordCredentials-Arn'))).toBe(true);
+});
+
+test('alarms when the cancel session Lambda crashes or times out, since a cancel may have stopped halfway', () => {
+  template.hasResourceProperties('AWS::CloudWatch::Alarm', {
+    AlarmName: 'mathpracs-web-app-cancel-session-lambda-errors',
+    Namespace: 'AWS/Lambda',
+    MetricName: 'Errors',
+    Dimensions: [{ Name: 'FunctionName', Value: { Ref: Match.stringLikeRegexp('^CancelSessionFunction') } }],
+    Period: 60,
+    Threshold: 1,
+    ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+    AlarmActions: [Match.anyValue()],
+  });
 });
