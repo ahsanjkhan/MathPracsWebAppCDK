@@ -84,9 +84,9 @@ MathPracsWebApp has its own unit tests; see its README.
       ```
    5. Add the **Site Key** (public) for this account ID to `TURNSTILE_SITE_KEYS_BY_ACCOUNT` in `config/constants.ts`.
 
-6. **Create the web app's Google login and store it for this stage** (with new account creds exported). The web app changes tutors' Google Calendar events (when parents cancel sessions in the parent portal) with its own login that can only manage calendar events, separate from Tutoring Management's broader one, so either can be revoked alone:
-   1. In the Google Cloud project from [MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)'s **Out-of-Code Setup** (https://console.cloud.google.com), check that the **Google Calendar API** is enabled and that the OAuth consent screen's publishing status is **In production** (refresh tokens from Testing mode expire after 7 days).
-   2. Only once, for both stages: go to **APIs & Services → Credentials → Create credentials → OAuth client ID**, set **Application type** to **Desktop app**, name it `MathPracs Web App`, and click **Create**. Copy the **Client ID** and **Client secret**.
+6. **Create the web app's Google login and store it for this stage** (with new account creds exported). The web app changes tutors' Google Calendar events (when parents cancel sessions in the parent portal) with its own login that can only manage calendar events, separate from Tutoring Management's broader one, so either can be revoked alone. Each stage has its own Google account and Google Cloud project, so do every part of this step in each stage:
+   1. Signed in as that stage's Google account, in that stage's Google Cloud project from [MathPracs-TutoringManagement-CDK](https://github.com/ahsanjkhan/MathPracs-TutoringManagement-CDK)'s **Out-of-Code Setup** (https://console.cloud.google.com), check that the **Google Calendar API** is enabled and that the OAuth consent screen's publishing status is **In production** (refresh tokens from Testing mode expire after 7 days).
+   2. Go to **APIs & Services → Credentials → Create credentials → OAuth client ID**, set **Application type** to **Desktop app**, name it `MathPracs Web App`, and click **Create**. Copy the **Client ID** and **Client secret**.
    3. Get the refresh token (from [MathPracsWebApp](https://github.com/ahsanjkhan/MathPracsWebApp), cloned next to this repo):
       ```bash
       cd ../MathPracsWebApp/scripts
@@ -238,7 +238,7 @@ Do this if the key may have leaked (with that stage's account creds exported). T
 #### Rotating The Google Login
 
 Do this if the Google login may have leaked, or if Google stopped accepting the refresh token (for example after the Google account's password changed), with that stage's account creds exported:
-1. If it may have leaked, delete the `MathPracs Web App` OAuth client in the Google Cloud Console (**APIs & Services → Credentials**). This invalidates every token it issued, in both stages, without touching Tutoring Management's client. Then create a new one (First-Time Setup step 6.2) and repeat these steps for the other stage too.
+1. If it may have leaked, delete the `MathPracs Web App` OAuth client in the Google Cloud Console (**APIs & Services → Credentials**). This invalidates every token it issued, without touching Tutoring Management's client or the other stage. Then create a new one (First-Time Setup step 6.2).
 2. Get a new refresh token (First-Time Setup step 6.3).
 3. Put the values in the secret:
    ```bash
