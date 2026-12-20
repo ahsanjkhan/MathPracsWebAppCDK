@@ -56,6 +56,12 @@ export const TWILIO_CREDENTIALS_SECRET_ID = 'TwilioCredentialsSecret';
 
 export const TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-twilio-messaging-credentials';
 export const TWILIO_MESSAGING_CREDENTIALS_SECRET_ID = 'TwilioMessagingCredentialsSecret';
+export const TWILIO_MESSAGING_CREDENTIALS_SECRET_DESCRIPTION = 'Twilio Restricted API key (sending texts only) and the MathPracs Twilio number for the web app';
+export const TWILIO_MESSAGING_CREDENTIALS_SECRET_PLACEHOLDER = 'placeholder';
+export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_ACCOUNT_SID = 'twilioAccountSid';
+export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_API_KEY_SID = 'twilioApiKeySid';
+export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_API_KEY_SECRET = 'twilioApiKeySecret';
+export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_PHONE_NUMBER = 'twilioPhoneNumber';
 
 export const TURNSTILE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-turnstile-credentials';
 export const TURNSTILE_CREDENTIALS_SECRET_ID = 'TurnstileCredentialsSecret';

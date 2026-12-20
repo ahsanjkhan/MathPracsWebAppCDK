@@ -23,6 +23,15 @@ function findFunctionLogicalId(functionName: string): string {
   return logicalIds[0];
 }
 
+function findSecretLogicalId(secretName: string): string {
+  const secrets = template.findResources('AWS::SecretsManager::Secret', {
+    Properties: { Name: secretName },
+  });
+  const logicalIds = Object.keys(secrets);
+  expect(logicalIds).toHaveLength(1);
+  return logicalIds[0];
+}
+
 function findPolicyStatements(functionName: string): { Action: string | string[]; Resource: unknown }[] {
   const lambdaFunction = template.toJSON().Resources[findFunctionLogicalId(functionName)];
   const roleLogicalId = lambdaFunction.Properties.Role['Fn::GetAtt'][0];
@@ -430,7 +439,7 @@ test('gives the cancel session Lambda only the permissions it needs', () => {
 
   const secretResources = statements.filter((statement) => ([] as string[]).concat(statement.Action).includes('secretsmanager:GetSecretValue')).map((statement) => JSON.stringify(statement.Resource));
   expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-google-credentials-??????'))).toBe(true);
-  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-messaging-credentials-??????'))).toBe(true);
+  expect(secretResources.some((resource) => resource.includes(findSecretLogicalId('mathpracs-web-app-twilio-messaging-credentials')))).toBe(true);
   expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-credentials-??????'))).toBe(false);
   expect(secretResources.some((resource) => resource.includes('MathPracs-DiscordCredentials-Arn'))).toBe(true);
 });
@@ -445,5 +454,15 @@ test('alarms when the cancel session Lambda crashes or times out, since a cancel
     Threshold: 1,
     ComparisonOperator: 'GreaterThanOrEqualToThreshold',
     AlarmActions: [Match.anyValue()],
+  });
+});
+
+test('creates the Twilio messaging secret with empty values for its keys', () => {
+  template.hasResourceProperties('AWS::SecretsManager::Secret', {
+    Name: 'mathpracs-web-app-twilio-messaging-credentials',
+    GenerateSecretString: {
+      SecretStringTemplate: JSON.stringify({ twilioAccountSid: '', twilioApiKeySid: '', twilioApiKeySecret: '', twilioPhoneNumber: '' }),
+      GenerateStringKey: 'placeholder',
+    },
   });
 });
