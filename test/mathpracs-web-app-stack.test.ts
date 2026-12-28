@@ -371,7 +371,7 @@ test('creates the cancel session Lambda, warmed up every minute, behind the Cogn
         TUTORS_METADATA_TABLE_NAME: Match.anyValue(),
         SESSION_CANCELLATIONS_TABLE_NAME: Match.anyValue(),
         SESSIONS_SUMMARY_UTC_START_INDEX_NAME: 'summary-utcStart-index',
-        GOOGLE_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-google-credentials',
+        GOOGLE_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-google-credentials-cdk',
         TWILIO_MESSAGING_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-twilio-messaging-credentials',
         DISCORD_SECRETS_ARN: Match.anyValue(),
       }),
@@ -438,7 +438,7 @@ test('gives the cancel session Lambda only the permissions it needs', () => {
   expect(statementFor('SessionCancellationsTable')[0].Action).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem']);
 
   const secretResources = statements.filter((statement) => ([] as string[]).concat(statement.Action).includes('secretsmanager:GetSecretValue')).map((statement) => JSON.stringify(statement.Resource));
-  expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-google-credentials-??????'))).toBe(true);
+  expect(secretResources.some((resource) => resource.includes(findSecretLogicalId('mathpracs-web-app-google-credentials-cdk')))).toBe(true);
   expect(secretResources.some((resource) => resource.includes(findSecretLogicalId('mathpracs-web-app-twilio-messaging-credentials')))).toBe(true);
   expect(secretResources.some((resource) => resource.includes('secret:mathpracs-web-app-twilio-credentials-??????'))).toBe(false);
   expect(secretResources.some((resource) => resource.includes('MathPracs-DiscordCredentials-Arn'))).toBe(true);
@@ -462,6 +462,42 @@ test('creates the Twilio messaging secret with empty values for its keys', () =>
     Name: 'mathpracs-web-app-twilio-messaging-credentials',
     GenerateSecretString: {
       SecretStringTemplate: JSON.stringify({ twilioAccountSid: '', twilioApiKeySid: '', twilioApiKeySecret: '', twilioPhoneNumber: '' }),
+      GenerateStringKey: 'placeholder',
+    },
+  });
+});
+
+test('creates the Turnstile secret with an empty value for its key and points the send login code Lambda at it', () => {
+  template.hasResourceProperties('AWS::SecretsManager::Secret', {
+    Name: 'mathpracs-web-app-turnstile-credentials-cdk',
+    GenerateSecretString: {
+      SecretStringTemplate: JSON.stringify({ turnstileSecretKey: '' }),
+      GenerateStringKey: 'placeholder',
+    },
+  });
+  template.hasResourceProperties('AWS::Lambda::Function', {
+    Environment: {
+      Variables: Match.objectLike({ TURNSTILE_CREDENTIALS_SECRET_NAME: 'mathpracs-web-app-turnstile-credentials-cdk' }),
+    },
+  });
+  template.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyName: Match.stringLikeRegexp('^SendLoginCodeFunction'),
+    PolicyDocument: {
+      Statement: Match.arrayWith([
+        Match.objectLike({
+          Action: Match.arrayWith(['secretsmanager:GetSecretValue']),
+          Resource: { Ref: findSecretLogicalId('mathpracs-web-app-turnstile-credentials-cdk') },
+        }),
+      ]),
+    },
+  });
+});
+
+test('creates the Google secret with empty values for its keys', () => {
+  template.hasResourceProperties('AWS::SecretsManager::Secret', {
+    Name: 'mathpracs-web-app-google-credentials-cdk',
+    GenerateSecretString: {
+      SecretStringTemplate: JSON.stringify({ client_id: '', client_secret: '', refresh_token: '' }),
       GenerateStringKey: 'placeholder',
     },
   });
