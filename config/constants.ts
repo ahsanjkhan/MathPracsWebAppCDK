@@ -63,8 +63,11 @@ export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_API_KEY_SID = 'twilioApiKey
 export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_API_KEY_SECRET = 'twilioApiKeySecret';
 export const TWILIO_MESSAGING_CREDENTIALS_SECRET_KEY_PHONE_NUMBER = 'twilioPhoneNumber';
 
-export const TURNSTILE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-turnstile-credentials';
+export const TURNSTILE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-turnstile-credentials-cdk';
 export const TURNSTILE_CREDENTIALS_SECRET_ID = 'TurnstileCredentialsSecret';
+export const TURNSTILE_CREDENTIALS_SECRET_DESCRIPTION = 'Cloudflare Turnstile secret key for the web app login page';
+export const TURNSTILE_CREDENTIALS_SECRET_PLACEHOLDER = 'placeholder';
+export const TURNSTILE_CREDENTIALS_SECRET_KEY_SECRET_KEY = 'turnstileSecretKey';
 export const TURNSTILE_SITE_KEYS_BY_ACCOUNT: Record<string, string> = {
   '655383751455': '0x4AAAAAAGurEaWZptpIliWU',
   '786802935034': '0x4AAAAAAGurNKJKMQk_CwcN',
@@ -79,8 +82,13 @@ export const SESSION_CANCELLATIONS_TABLE_ID = 'SessionCancellationsTable';
 export const SESSION_CANCELLATIONS_TABLE_PARTITION_KEY = 'studentName';
 export const SESSION_CANCELLATIONS_TABLE_SORT_KEY = 'sessionId';
 
-export const GOOGLE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-google-credentials';
+export const GOOGLE_CREDENTIALS_SECRET_NAME = 'mathpracs-web-app-google-credentials-cdk';
 export const GOOGLE_CREDENTIALS_SECRET_ID = 'GoogleCredentialsSecret';
+export const GOOGLE_CREDENTIALS_SECRET_DESCRIPTION = 'Google OAuth login (calendar.events only) for the web app';
+export const GOOGLE_CREDENTIALS_SECRET_PLACEHOLDER = 'placeholder';
+export const GOOGLE_CREDENTIALS_SECRET_KEY_CLIENT_ID = 'client_id';
+export const GOOGLE_CREDENTIALS_SECRET_KEY_CLIENT_SECRET = 'client_secret';
+export const GOOGLE_CREDENTIALS_SECRET_KEY_REFRESH_TOKEN = 'refresh_token';
 
 export const USER_POOL_NAME = 'mathpracs-web-app-users';
 export const USER_POOL_ID = 'UserPool';
