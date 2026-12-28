@@ -137,7 +137,7 @@ This stack imports shared resources from [MathPracs-TutoringManagement-CDK](http
 - StudentsV2 DynamoDB Table (`MathPracs-StudentsV2Table-Arn`)
 - TutorsV2 DynamoDB Table (`MathPracs-TutorsV2Table-Arn`), which the students API Lambda may only read the `tutorId` and `tutorName` fields of, and the cancel session Lambda only `tutorId`, `tutorName`, `calendarId` and `sessionRemindersDiscordChannelId`
 - TutorsMetadataV2 DynamoDB Table (`MathPracs-TutorsMetadataV2Table-Arn`), which the cancel session Lambda may only read the `tutorId` and `tutorTimezone` fields of
-- Transactions DynamoDB Table (`MathPracs-TransactionsTable-Arn`), queried by student; the students API may only read `transactionType`, `amount` and `timestamp` (never `actionBy`)
+- Transactions DynamoDB Table (`MathPracs-TransactionsTable-Arn`), queried by student; the students API may only read `transactionType`, `amount`, `timestamp` and `reason` (never `actionBy` or `note`)
 - Sessions DynamoDB Table (`MathPracs-SessionsTable-Arn`) and its `summary-utcStart-index` (referenced by name, so it must exist in that stack)
 - Discord Secrets (`MathPracs-DiscordCredentials-Arn`)
 
