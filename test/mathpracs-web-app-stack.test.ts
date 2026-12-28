@@ -168,12 +168,12 @@ test('lets the students API Lambda read only the tutor ID and name from TutorsV2
   });
 });
 
-test('lets the students API query only the transaction fields it shows, never who collected a payment', () => {
+test('lets the students API query only the transaction fields it needs, never who collected a payment or the note', () => {
   const transactionsStatement: any = findStudentsApiPolicyStatements().find((statement: any) => JSON.stringify(statement.Resource).includes('MathPracs-TransactionsTable-Arn'));
 
   expect(transactionsStatement.Action).toBe('dynamodb:Query');
   expect(transactionsStatement.Condition).toEqual({
-    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['studentName', 'transactionKey', 'transactionType', 'amount', 'timestamp'] },
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['studentName', 'transactionKey', 'transactionType', 'amount', 'timestamp', 'reason'] },
     StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
   });
 });
