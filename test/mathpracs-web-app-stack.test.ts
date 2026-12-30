@@ -431,7 +431,7 @@ test('gives the cancel session Lambda only the permissions it needs', () => {
   });
 
   expect(statementFor('MathPracs-TutorsMetadataV2Table-Arn')[0].Condition).toEqual({
-    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['tutorId', 'tutorTimezone'] },
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['tutorId', 'tutorTimezone', 'discordUserId'] },
     StringEqualsIfExists: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
   });
 
