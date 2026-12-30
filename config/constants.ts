@@ -261,7 +261,7 @@ export const IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_TABLE_NAME = 'TUT
 export const IMPORTED_CANCEL_SESSION_LAMBDA_ENV_VAR_KEY_TUTORS_METADATA_TABLE_NAME = 'TUTORS_METADATA_TABLE_NAME';
 export const CANCEL_SESSION_LAMBDA_WRITABLE_STUDENT_METADATA_ATTRIBUTES = ['studentName', 'lateCancellationsUsed'];
 export const CANCEL_SESSION_LAMBDA_READABLE_TUTOR_ATTRIBUTES = ['tutorId', 'tutorName', 'calendarId', 'sessionRemindersDiscordChannelId'];
-export const CANCEL_SESSION_LAMBDA_READABLE_TUTOR_METADATA_ATTRIBUTES = ['tutorId', 'tutorTimezone'];
+export const CANCEL_SESSION_LAMBDA_READABLE_TUTOR_METADATA_ATTRIBUTES = ['tutorId', 'tutorTimezone', 'discordUserId'];
 export const CANCEL_SESSION_LAMBDA_ALLOWED_RETURN_VALUES = ['NONE', 'UPDATED_OLD', 'UPDATED_NEW'];
 
 export const WEB_APP_API_NAME = 'MathPracs Web App API';
@@ -373,7 +373,7 @@ export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; name
   { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'RecordCodeSentException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
   { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException', 'GetLateCancellationsException'], namePrefix: 'student-info-ddb' },
   { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
-  { metricName: 'TutorInfoDDB', reasons: ['GetTutorException', 'GetTutorMetadataException', 'NoCalendarId', 'NoDiscordChannel', 'UnknownTimezone'], namePrefix: 'tutor-info-ddb' },
+  { metricName: 'TutorInfoDDB', reasons: ['GetTutorException', 'GetTutorMetadataException', 'NoCalendarId', 'NoDiscordChannel', 'NoDiscordUserId', 'UnknownTimezone'], namePrefix: 'tutor-info-ddb' },
   { metricName: 'SessionCancellationsDDB', reasons: ['GetCancellationException', 'LockException', 'QueryException', 'UnlockException'], namePrefix: 'session-cancellations-ddb' },
   { metricName: 'GoogleCalendar', reasons: ['CancelEventException'], namePrefix: 'google-calendar' },
   { metricName: 'TutorDiscord', reasons: ['PostException'], namePrefix: 'tutor-discord' },
