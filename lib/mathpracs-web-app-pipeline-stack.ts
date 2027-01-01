@@ -6,6 +6,7 @@ import * as ssm from 'aws-cdk-lib/aws-ssm';
 import { Construct } from 'constructs';
 import { CodePipeline, CodePipelineSource, ShellStep } from 'aws-cdk-lib/pipelines';
 import { MathPracsWebAppStage } from './mathpracs-web-app-stage';
+import { BETA_WEB_APP_ENABLED } from '../config/constants';
 
 const CDK_REPO = 'ahsanjkhan/MathPracsWebAppCDK';
 const WEB_APP_REPO = 'ahsanjkhan/MathPracsWebApp';
@@ -61,10 +62,12 @@ export class MathPracsWebAppPipelineStack extends cdk.Stack {
 
     pipeline.addStage(new MathPracsWebAppStage(this, 'Beta', {
       env: { account: '655383751455', region: 'us-east-1' },
+      webAppEnabled: BETA_WEB_APP_ENABLED,
     }));
 
     pipeline.addStage(new MathPracsWebAppStage(this, 'Prod', {
       env: { account: '786802935034', region: 'us-east-1' },
+      webAppEnabled: true,
     }));
 
     pipeline.buildPipeline();

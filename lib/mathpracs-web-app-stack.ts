@@ -338,8 +338,12 @@ import {
   ALARM_CANCEL_SESSION_LAMBDA_ERRORS_THRESHOLD,
 } from "../config/constants";
 
+export interface MathPracsWebAppStackProps extends cdk.StackProps {
+  webAppEnabled: boolean;
+}
+
 export class MathPracsWebAppStack extends cdk.Stack {
-  constructor(scope: Construct, id: string, props?: cdk.StackProps) {
+  constructor(scope: Construct, id: string, props: MathPracsWebAppStackProps) {
     super(scope, id, props);
 
     const discordSecretsArn = cdk.Fn.importValue('MathPracs-DiscordCredentials-Arn');
@@ -452,8 +456,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
       restApiName: WEB_APP_API_NAME,
       description: WEB_APP_API_DESCRIPTION,
       deployOptions: {
-        throttlingRateLimit: WEB_APP_API_THROTTLING_RATE_LIMIT,
-        throttlingBurstLimit: WEB_APP_API_THROTTLING_BURST_LIMIT,
+        throttlingRateLimit: props.webAppEnabled ? WEB_APP_API_THROTTLING_RATE_LIMIT : 0,
+        throttlingBurstLimit: props.webAppEnabled ? WEB_APP_API_THROTTLING_BURST_LIMIT : 0,
       },
     });
 
@@ -517,7 +521,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
 }`),
     });
 
-    const frontendWebAcl = new wafv2.CfnWebACL(this, FRONTEND_WEB_ACL_ID, {
+    const frontendWebAcl = props.webAppEnabled ? new wafv2.CfnWebACL(this, FRONTEND_WEB_ACL_ID, {
       name: FRONTEND_WEB_ACL_NAME,
       scope: 'CLOUDFRONT',
       defaultAction: { allow: {} },
@@ -601,9 +605,10 @@ export class MathPracsWebAppStack extends cdk.Stack {
           },
         },
       ],
-    });
+    }) : undefined;
 
     const frontendDistribution = new cloudfront.Distribution(this, FRONTEND_DISTRIBUTION_ID, {
+      enabled: props.webAppEnabled,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -631,7 +636,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       },
       domainNames: [frontendDomainName],
       certificate: frontendCertificate,
-      webAclId: frontendWebAcl.attrArn,
+      webAclId: frontendWebAcl?.attrArn,
       defaultRootObject: 'index.html',
     });
 
@@ -643,8 +648,8 @@ export class MathPracsWebAppStack extends cdk.Stack {
         s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE),
         s3deploy.Source.jsonData(FRONTEND_CONFIG_FILE_NAME, { turnstileSiteKey }),
       ],
-      distribution: frontendDistribution,
-      distributionPaths: ['/*'],
+      distribution: props.webAppEnabled ? frontendDistribution : undefined,
+      distributionPaths: props.webAppEnabled ? ['/*'] : undefined,
     });
 
     const loginAttemptsTable = new dynamodb.Table(this, LOGIN_ATTEMPTS_TABLE_ID, {
@@ -1141,42 +1146,44 @@ export class MathPracsWebAppStack extends cdk.Stack {
     studentSessionsResource.addResource(WEB_APP_API_SESSION_ID_PATH).addResource(WEB_APP_API_CANCEL_PATH).addMethod('POST', new apigateway.LambdaIntegration(cancelSessionLambda), studentsApiMethodOptions);
     studentResource.addResource(WEB_APP_API_PAYMENTS_PATH).addMethod('GET', new apigateway.LambdaIntegration(studentsApiLambda), studentsApiMethodOptions);
 
-    const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
-      name: WEB_APP_API_WEB_ACL_NAME,
-      scope: 'REGIONAL',
-      defaultAction: { block: {} },
-      visibilityConfig: {
-        cloudWatchMetricsEnabled: true,
-        metricName: WEB_APP_API_WEB_ACL_METRIC_NAME,
-        sampledRequestsEnabled: true,
-      },
-      rules: [
-        {
-          name: WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_NAME,
-          priority: 0,
-          action: { allow: {} },
-          statement: {
-            byteMatchStatement: {
-              fieldToMatch: { singleHeader: { Name: ORIGIN_VERIFY_HEADER_NAME } },
-              positionalConstraint: 'EXACTLY',
-              searchString: originVerifySecretValue,
-              textTransformations: [{ priority: 0, type: 'NONE' }],
+    if (props.webAppEnabled) {
+      const apiWebAcl = new wafv2.CfnWebACL(this, WEB_APP_API_WEB_ACL_ID, {
+        name: WEB_APP_API_WEB_ACL_NAME,
+        scope: 'REGIONAL',
+        defaultAction: { block: {} },
+        visibilityConfig: {
+          cloudWatchMetricsEnabled: true,
+          metricName: WEB_APP_API_WEB_ACL_METRIC_NAME,
+          sampledRequestsEnabled: true,
+        },
+        rules: [
+          {
+            name: WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_NAME,
+            priority: 0,
+            action: { allow: {} },
+            statement: {
+              byteMatchStatement: {
+                fieldToMatch: { singleHeader: { Name: ORIGIN_VERIFY_HEADER_NAME } },
+                positionalConstraint: 'EXACTLY',
+                searchString: originVerifySecretValue,
+                textTransformations: [{ priority: 0, type: 'NONE' }],
+              },
+            },
+            visibilityConfig: {
+              cloudWatchMetricsEnabled: true,
+              metricName: WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_METRIC_NAME,
+              sampledRequestsEnabled: true,
             },
           },
-          visibilityConfig: {
-            cloudWatchMetricsEnabled: true,
-            metricName: WEB_APP_API_WEB_ACL_ORIGIN_VERIFY_RULE_METRIC_NAME,
-            sampledRequestsEnabled: true,
-          },
-        },
-      ],
-    });
-    apiWebAcl.node.addDependency(frontendDistribution);
+        ],
+      });
+      apiWebAcl.node.addDependency(frontendDistribution);
 
-    new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
-      resourceArn: api.deploymentStage.stageArn,
-      webAclArn: apiWebAcl.attrArn,
-    });
+      new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
+        resourceArn: api.deploymentStage.stageArn,
+        webAclArn: apiWebAcl.attrArn,
+      });
+    }
 
     const alarmTopic = new sns.Topic(this, ALARM_SNS_TOPIC_ID, {
       topicName: ALARM_SNS_TOPIC_NAME,

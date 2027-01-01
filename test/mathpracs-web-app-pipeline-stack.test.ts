@@ -73,3 +73,11 @@ test('keeps publishing the Lambda bundles from the full synth output', () => {
     expect(action.InputArtifacts).toEqual([{ Name: 'Synth_Output' }]);
   });
 });
+
+test('always keeps the Prod web app on', () => {
+  const prodStack = stack.node.findChild('Prod').node.findChild('MathPracsWebAppStack') as cdk.Stack;
+  const prodTemplate = Template.fromStack(prodStack);
+
+  prodTemplate.resourceCountIs('AWS::WAFv2::WebACL', 2);
+  prodTemplate.hasResourceProperties('AWS::CloudFront::Distribution', { DistributionConfig: { Enabled: true } });
+});

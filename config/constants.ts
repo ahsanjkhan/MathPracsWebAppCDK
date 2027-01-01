@@ -3,6 +3,8 @@ import * as cdk from "aws-cdk-lib";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 
+export const BETA_WEB_APP_ENABLED = false;
+
 export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
 export const FRONTEND_BUCKET_ID = 'FrontendBucket';
 
