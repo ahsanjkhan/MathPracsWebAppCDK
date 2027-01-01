@@ -11,8 +11,12 @@ const WEB_APP_BACKEND_DIR = path.join(__dirname, '..', '..', 'MathPracsWebApp', 
 const EMIT_METRIC_CALL = /emit_metric\("([A-Za-z]+)", "([A-Za-z]+)"\)/g;
 
 const app = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
-const stack = new MathPracsWebAppStack(app, 'TestStack', { env: { account: BETA_ACCOUNT, region: 'us-east-1' } });
+const stack = new MathPracsWebAppStack(app, 'TestStack', { env: { account: BETA_ACCOUNT, region: 'us-east-1' }, webAppEnabled: true });
 const template = Template.fromStack(stack);
+
+const disabledApp = new cdk.App({ context: { 'aws:cdk:bundling-stacks': [] } });
+const disabledStack = new MathPracsWebAppStack(disabledApp, 'TestStack', { env: { account: BETA_ACCOUNT, region: 'us-east-1' }, webAppEnabled: false });
+const disabledTemplate = Template.fromStack(disabledStack);
 
 function findFunctionLogicalId(functionName: string): string {
   const functions = template.findResources('AWS::Lambda::Function', {
@@ -284,6 +288,30 @@ test('protects the CloudFront distribution with WAF, rate limiting only /api req
   const distributions = template.findResources('AWS::CloudFront::Distribution');
   const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
   expect(config.WebACLId).toBeDefined();
+});
+
+test('turns the site off, refuses every API request and removes both firewalls when the web app is disabled', () => {
+  disabledTemplate.resourceCountIs('AWS::WAFv2::WebACL', 0);
+  disabledTemplate.resourceCountIs('AWS::WAFv2::WebACLAssociation', 0);
+
+  const distributions = disabledTemplate.findResources('AWS::CloudFront::Distribution');
+  const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
+  expect(config.Enabled).toBe(false);
+  expect(config.WebACLId).toBeUndefined();
+
+  disabledTemplate.hasResourceProperties('AWS::ApiGateway::Stage', {
+    MethodSettings: [Match.objectLike({ HttpMethod: '*', ResourcePath: '/*', ThrottlingRateLimit: 0, ThrottlingBurstLimit: 0 })],
+  });
+});
+
+test('keeps every other resource when the web app is disabled', () => {
+  const enabledResources = template.toJSON().Resources;
+  const disabledResources = disabledTemplate.toJSON().Resources;
+  const removedTypes = Object.keys(enabledResources).filter((logicalId) => !disabledResources[logicalId]).map((logicalId) => enabledResources[logicalId].Type);
+  const addedLogicalIds = Object.keys(disabledResources).filter((logicalId) => !enabledResources[logicalId]);
+
+  expect(removedTypes.sort()).toEqual(['AWS::WAFv2::WebACL', 'AWS::WAFv2::WebACL', 'AWS::WAFv2::WebACLAssociation']);
+  expect(addedLogicalIds).toEqual([]);
 });
 
 test('issues ID tokens that last 5 minutes', () => {

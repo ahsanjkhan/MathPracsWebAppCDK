@@ -240,6 +240,12 @@ The cancel session Lambda writes the SessionCancellations row (and, for a courte
 
 The Twilio Verify Service is created automatically during deployment (one per stage, in the shared Twilio account) using the stage's Restricted API key, and deleted if removed from the stack.
 
+#### Turning The Beta Web App On Or Off
+
+Beta is kept off when nobody is testing it, because its two AWS WAF web ACLs cost about $15 a month even when idle. Prod is always on. To switch Beta, change `BETA_WEB_APP_ENABLED` in `config/constants.ts` and merge the Pull Request; the pipeline does the rest. Turn it on before testing anything on Beta, and off again afterwards.
+
+While Beta is off, https://beta.app.mathpracs.com doesn't load, its API refuses every request, and both web ACLs are removed. Everything else (login accounts, tables, secrets, alarms, DNS and the certificate) stays, so turning it back on needs no setup. Changes still deploy to Beta on their way to Prod, but can't be tested there.
+
 #### Manual Deployments (Avoid if possible)
 1. Make changes on feature branch.
 2. Commit those changes and raise Pull Request as usual.
