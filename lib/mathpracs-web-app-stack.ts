@@ -12,6 +12,7 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as wafv2 from 'aws-cdk-lib/aws-wafv2';
+import * as pricingplanmanager from 'aws-cdk-lib/aws-pricingplanmanager';
 import * as sns from 'aws-cdk-lib/aws-sns';
 import * as sns_subscriptions from 'aws-cdk-lib/aws-sns-subscriptions';
 import * as sqs from 'aws-cdk-lib/aws-sqs';
@@ -54,14 +55,16 @@ import {
   FRONTEND_DEPLOYMENT_ID,
   FRONTEND_DEPLOYMENT_SOURCE,
   FRONTEND_CONFIG_FILE_NAME,
-  FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
-  FRONTEND_RESPONSE_HEADERS_POLICY_ID,
-  API_RESPONSE_HEADERS_POLICY_NAME,
-  API_RESPONSE_HEADERS_POLICY_ID,
+  FRONTEND_RESPONSE_FUNCTION_ID,
+  FRONTEND_RESPONSE_FUNCTION_NAME,
+  FRONTEND_API_RESPONSE_FUNCTION_ID,
+  FRONTEND_API_RESPONSE_FUNCTION_NAME,
+  FRONTEND_PLAN_SUBSCRIPTION_ID,
+  FRONTEND_PLAN_FAMILY,
+  FRONTEND_PLAN_TIER,
   API_CONTENT_SECURITY_POLICY,
   API_CACHE_CONTROL,
   API_ALLOWED_POST_CONTENT_TYPE,
-  FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE,
   FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES,
   CFN_OUTPUT_FRONTEND_URL_ID,
   CFN_OUTPUT_FRONTEND_URL_DESCRIPTION,
@@ -471,33 +474,27 @@ export class MathPracsWebAppStack extends cdk.Stack {
     });
     const originVerifySecretValue = originVerifySecret.secretValue.unsafeUnwrap();
 
-    const frontendResponseHeadersPolicy = new cloudfront.ResponseHeadersPolicy(this, FRONTEND_RESPONSE_HEADERS_POLICY_ID, {
-      responseHeadersPolicyName: FRONTEND_RESPONSE_HEADERS_POLICY_NAME,
-      securityHeadersBehavior: {
-        contentSecurityPolicy: {
-          contentSecurityPolicy: [...FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES, "connect-src 'self'"].join('; '),
-          override: true,
-        },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.SAMEORIGIN, override: true },
-        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN, override: true },
-        strictTransportSecurity: { accessControlMaxAge: FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE, override: true },
-        xssProtection: { protection: true, modeBlock: true, override: true },
-      },
+    const frontendResponseFunction = new cloudfront.Function(this, FRONTEND_RESPONSE_FUNCTION_ID, {
+      functionName: FRONTEND_RESPONSE_FUNCTION_NAME,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  var response = event.response;
+  response.headers['content-security-policy'] = { value: "${[...FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES, "connect-src 'self'"].join('; ')}" };
+  return response;
+}`),
     });
 
-    const apiResponseHeadersPolicy = new cloudfront.ResponseHeadersPolicy(this, API_RESPONSE_HEADERS_POLICY_ID, {
-      responseHeadersPolicyName: API_RESPONSE_HEADERS_POLICY_NAME,
-      securityHeadersBehavior: {
-        contentSecurityPolicy: { contentSecurityPolicy: API_CONTENT_SECURITY_POLICY, override: true },
-        contentTypeOptions: { override: true },
-        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
-        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER, override: true },
-        strictTransportSecurity: { accessControlMaxAge: FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE, override: true },
-      },
-      customHeadersBehavior: {
-        customHeaders: [{ header: 'Cache-Control', value: API_CACHE_CONTROL, override: true }],
-      },
+    const frontendApiResponseFunction = new cloudfront.Function(this, FRONTEND_API_RESPONSE_FUNCTION_ID, {
+      functionName: FRONTEND_API_RESPONSE_FUNCTION_NAME,
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      code: cloudfront.FunctionCode.fromInline(`function handler(event) {
+  var response = event.response;
+  response.headers['content-security-policy'] = { value: "${API_CONTENT_SECURITY_POLICY}" };
+  response.headers['x-frame-options'] = { value: 'DENY' };
+  response.headers['referrer-policy'] = { value: 'no-referrer' };
+  response.headers['cache-control'] = { value: '${API_CACHE_CONTROL}' };
+  return response;
+}`),
     });
 
     const frontendApiRequestFunction = new cloudfront.Function(this, FRONTEND_API_REQUEST_FUNCTION_ID, {
@@ -522,7 +519,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
 }`),
     });
 
-    const frontendWebAcl = props.webAppEnabled ? new wafv2.CfnWebACL(this, FRONTEND_WEB_ACL_ID, {
+    const frontendWebAcl = new wafv2.CfnWebACL(this, FRONTEND_WEB_ACL_ID, {
       name: FRONTEND_WEB_ACL_NAME,
       scope: 'CLOUDFRONT',
       defaultAction: { allow: {} },
@@ -606,17 +603,20 @@ export class MathPracsWebAppStack extends cdk.Stack {
           },
         },
       ],
-    }) : undefined;
+    });
 
     const frontendDistribution = new cloudfront.Distribution(this, FRONTEND_DISTRIBUTION_ID, {
       enabled: props.webAppEnabled,
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        responseHeadersPolicy: frontendResponseHeadersPolicy,
+        responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
         functionAssociations: [{
           function: frontendRequestFunction,
           eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+        }, {
+          function: frontendResponseFunction,
+          eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
         }],
       },
       additionalBehaviors: {
@@ -628,17 +628,26 @@ export class MathPracsWebAppStack extends cdk.Stack {
           allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
           cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
           originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          responseHeadersPolicy: apiResponseHeadersPolicy,
+          responseHeadersPolicy: cloudfront.ResponseHeadersPolicy.SECURITY_HEADERS,
           functionAssociations: [{
             function: frontendApiRequestFunction,
             eventType: cloudfront.FunctionEventType.VIEWER_REQUEST,
+          }, {
+            function: frontendApiResponseFunction,
+            eventType: cloudfront.FunctionEventType.VIEWER_RESPONSE,
           }],
         },
       },
       domainNames: [frontendDomainName],
       certificate: frontendCertificate,
-      webAclId: frontendWebAcl?.attrArn,
+      webAclId: frontendWebAcl.attrArn,
       defaultRootObject: 'index.html',
+    });
+
+    new pricingplanmanager.CfnSubscription(this, FRONTEND_PLAN_SUBSCRIPTION_ID, {
+      planFamily: FRONTEND_PLAN_FAMILY,
+      planTier: FRONTEND_PLAN_TIER,
+      resourceArns: [frontendDistribution.distributionArn, frontendWebAcl.attrArn],
     });
 
     const frontendUrl = `https://${frontendDomainName}`;

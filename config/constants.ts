@@ -3,7 +3,7 @@ import * as cdk from "aws-cdk-lib";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 
-export const BETA_WEB_APP_ENABLED = false;
+export const BETA_WEB_APP_ENABLED = true;
 
 export const FRONTEND_BUCKET_NAME = 'mathpracs-web-app-frontend';
 export const FRONTEND_BUCKET_ID = 'FrontendBucket';
@@ -27,14 +27,13 @@ export const FRONTEND_DEPLOYMENT_ID = 'FrontendDeployment';
 export const FRONTEND_DEPLOYMENT_SOURCE = '../MathPracsWebApp/frontend/dist';
 export const FRONTEND_CONFIG_FILE_NAME = 'config.json';
 
-export const FRONTEND_RESPONSE_HEADERS_POLICY_NAME = 'mathpracs-web-app-frontend-security-headers';
-export const FRONTEND_RESPONSE_HEADERS_POLICY_ID = 'FrontendResponseHeadersPolicy';
-export const API_RESPONSE_HEADERS_POLICY_NAME = 'mathpracs-web-app-api-security-headers';
-export const API_RESPONSE_HEADERS_POLICY_ID = 'ApiResponseHeadersPolicy';
+export const FRONTEND_RESPONSE_FUNCTION_ID = 'FrontendResponseFunction';
+export const FRONTEND_RESPONSE_FUNCTION_NAME = 'mathpracs-web-app-frontend-response';
+export const FRONTEND_API_RESPONSE_FUNCTION_ID = 'FrontendApiResponseFunction';
+export const FRONTEND_API_RESPONSE_FUNCTION_NAME = 'mathpracs-web-app-frontend-api-response';
 export const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
 export const API_CACHE_CONTROL = 'no-store';
 export const API_ALLOWED_POST_CONTENT_TYPE = 'application/json';
-export const FRONTEND_STRICT_TRANSPORT_SECURITY_MAX_AGE = cdk.Duration.days(365);
 export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self' https://challenges.cloudflare.com",
@@ -47,6 +46,10 @@ export const FRONTEND_CONTENT_SECURITY_POLICY_DIRECTIVES = [
   "form-action 'self'",
   "object-src 'none'",
 ];
+
+export const FRONTEND_PLAN_SUBSCRIPTION_ID = 'FrontendPlanSubscription';
+export const FRONTEND_PLAN_FAMILY = 'CloudFront';
+export const FRONTEND_PLAN_TIER = 'FREE';
 
 export const CFN_OUTPUT_FRONTEND_URL_ID = 'FrontendUrl';
 export const CFN_OUTPUT_FRONTEND_URL_DESCRIPTION = 'URL of the web app';

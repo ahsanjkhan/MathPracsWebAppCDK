@@ -204,7 +204,7 @@ test('serves the frontend on its stage domain with a DNS-validated certificate, 
       Aliases: ['beta.app.mathpracs.com'],
       ViewerCertificate: Match.objectLike({ SslSupportMethod: 'sni-only' }),
       DefaultCacheBehavior: Match.objectLike({
-        FunctionAssociations: [Match.objectLike({ EventType: 'viewer-request' })],
+        FunctionAssociations: Match.arrayWith([Match.objectLike({ EventType: 'viewer-request' })]),
       }),
     }),
   });
@@ -255,9 +255,9 @@ test('serves the API under /api without caching and turns the ID token cookie in
   expect(apiBehavior.ViewerProtocolPolicy).toBe('https-only');
   expect(apiBehavior.CachePolicyId).toBe('4135ea2d-6df8-44a3-9df3-4b5a84be39ad');
   expect(apiBehavior.OriginRequestPolicyId).toBe('b689b0a8-53d0-40ab-baf2-68738e2966ac');
-  expect(apiBehavior.FunctionAssociations).toEqual([
+  expect(apiBehavior.FunctionAssociations).toContainEqual(
     { EventType: 'viewer-request', FunctionARN: { 'Fn::GetAtt': [expect.stringMatching(/^FrontendApiRequestFunction/), 'FunctionARN'] } },
-  ]);
+  );
 
   const apiFunctions = template.findResources('AWS::CloudFront::Function', {
     Properties: { Name: 'mathpracs-web-app-frontend-api-request' },
@@ -301,14 +301,14 @@ test('protects the CloudFront distribution with WAF, rate limiting only /api req
   expect(config.WebACLId).toBeDefined();
 });
 
-test('turns the site off, refuses every API request and removes both firewalls when the web app is disabled', () => {
-  disabledTemplate.resourceCountIs('AWS::WAFv2::WebACL', 0);
+test('turns the site off, refuses every API request and removes only the API firewall when the web app is disabled', () => {
+  disabledTemplate.resourceCountIs('AWS::WAFv2::WebACL', 1);
   disabledTemplate.resourceCountIs('AWS::WAFv2::WebACLAssociation', 0);
 
   const distributions = disabledTemplate.findResources('AWS::CloudFront::Distribution');
   const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
   expect(config.Enabled).toBe(false);
-  expect(config.WebACLId).toBeUndefined();
+  expect(config.WebACLId).toBeDefined();
 
   disabledTemplate.hasResourceProperties('AWS::ApiGateway::Stage', {
     MethodSettings: [Match.objectLike({ HttpMethod: '*', ResourcePath: '/*', ThrottlingRateLimit: 0, ThrottlingBurstLimit: 0 })],
@@ -321,7 +321,7 @@ test('keeps every other resource when the web app is disabled', () => {
   const removedTypes = Object.keys(enabledResources).filter((logicalId) => !disabledResources[logicalId]).map((logicalId) => enabledResources[logicalId].Type);
   const addedLogicalIds = Object.keys(disabledResources).filter((logicalId) => !enabledResources[logicalId]);
 
-  expect(removedTypes.sort()).toEqual(['AWS::WAFv2::WebACL', 'AWS::WAFv2::WebACL', 'AWS::WAFv2::WebACLAssociation']);
+  expect(removedTypes.sort()).toEqual(['AWS::WAFv2::WebACL', 'AWS::WAFv2::WebACLAssociation']);
   expect(addedLogicalIds).toEqual([]);
 });
 
@@ -355,24 +355,47 @@ test('rejects API POSTs that are not JSON, so other sites cannot submit forms to
   expect(apiFunctionCode).toContain('statusCode: 415');
 });
 
-test('adds security headers and no-store to every API response', () => {
-  template.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
-    ResponseHeadersPolicyConfig: Match.objectLike({
-      Name: 'mathpracs-web-app-api-security-headers',
-      SecurityHeadersConfig: Match.objectLike({
-        ContentSecurityPolicy: { ContentSecurityPolicy: "default-src 'none'; frame-ancestors 'none'", Override: true },
-        ContentTypeOptions: { Override: true },
-        FrameOptions: { FrameOption: 'DENY', Override: true },
-        StrictTransportSecurity: Match.objectLike({ Override: true }),
-      }),
-      CustomHeadersConfig: { Items: [{ Header: 'Cache-Control', Value: 'no-store', Override: true }] },
-    }),
-  });
+function runResponseFunction(functionName: string, headers: Record<string, { value: string }>): Record<string, { value: string }> {
+  const functions = template.findResources('AWS::CloudFront::Function', { Properties: { Name: functionName } });
+  const code = (Object.values(functions)[0] as any).Properties.FunctionCode;
+  return new Function('event', `${code}; return handler(event);`)({ response: { headers } }).headers;
+}
 
+test('adds the security headers on every route, using only AWS managed policies since the Free plan refuses custom ones', () => {
+  template.resourceCountIs('AWS::CloudFront::ResponseHeadersPolicy', 0);
   const distributions = template.findResources('AWS::CloudFront::Distribution');
   const config = (Object.values(distributions)[0] as any).Properties.DistributionConfig;
   const apiBehavior = config.CacheBehaviors.find((behavior: any) => behavior.PathPattern === '/api/*');
-  expect(apiBehavior.ResponseHeadersPolicyId).toEqual({ Ref: expect.stringMatching(/^ApiResponseHeadersPolicy/) });
+  for (const [behavior, responseFunction] of [[config.DefaultCacheBehavior, 'FrontendResponseFunction'], [apiBehavior, 'FrontendApiResponseFunction']]) {
+    expect(behavior.ResponseHeadersPolicyId).toBe('67f7725c-6f97-4210-82d7-5512b31e9d03');
+    expect(behavior.FunctionAssociations).toContainEqual({ EventType: 'viewer-response', FunctionARN: { 'Fn::GetAtt': [expect.stringMatching(new RegExp(`^${responseFunction}`)), 'FunctionARN'] } });
+  }
+
+  const pageHeaders = runResponseFunction('mathpracs-web-app-frontend-response', { 'content-type': { value: 'text/html' } });
+  expect(pageHeaders['content-type']).toEqual({ value: 'text/html' });
+  expect(pageHeaders['content-security-policy'].value).toBe("default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; connect-src 'self'");
+
+  expect(runResponseFunction('mathpracs-web-app-frontend-api-response', { 'cache-control': { value: 'public' } })).toEqual({
+    'content-security-policy': { value: "default-src 'none'; frame-ancestors 'none'" },
+    'x-frame-options': { value: 'DENY' },
+    'referrer-policy': { value: 'no-referrer' },
+    'cache-control': { value: 'no-store' },
+  });
+});
+
+test.each([['on', () => template], ['off', () => disabledTemplate]])('puts the site and its firewall on the CloudFront Free plan, within its 5 rules, when the web app is %s', (_state, findTemplate) => {
+  const stackTemplate = findTemplate();
+  const [distributionId] = Object.keys(stackTemplate.findResources('AWS::CloudFront::Distribution'));
+  const [[webAclId, webAcl]] = Object.entries(stackTemplate.findResources('AWS::WAFv2::WebACL', { Properties: { Scope: 'CLOUDFRONT' } }));
+  const subscriptions = Object.values(stackTemplate.findResources('AWS::PricingPlanManager::Subscription'));
+
+  expect(subscriptions).toHaveLength(1);
+  const { PlanFamily, PlanTier, ResourceArns } = (subscriptions[0] as any).Properties;
+  expect([PlanFamily, PlanTier]).toEqual(['CloudFront', 'FREE']);
+  expect(ResourceArns).toHaveLength(2);
+  expect(JSON.stringify(ResourceArns[0])).toContain(distributionId);
+  expect(ResourceArns[1]).toEqual({ 'Fn::GetAtt': [webAclId, 'Arn'] });
+  expect((webAcl as any).Properties.Rules.length).toBeLessThanOrEqual(5);
 });
 
 test('keeps session cancellations by student and session, never deleted with the stack', () => {
