@@ -644,7 +644,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       defaultRootObject: 'index.html',
     });
 
-    new pricingplanmanager.CfnSubscription(this, FRONTEND_PLAN_SUBSCRIPTION_ID, {
+    const frontendPlanSubscription = new pricingplanmanager.CfnSubscription(this, FRONTEND_PLAN_SUBSCRIPTION_ID, {
       planFamily: FRONTEND_PLAN_FAMILY,
       planTier: FRONTEND_PLAN_TIER,
       resourceArns: [frontendDistribution.distributionArn, frontendWebAcl.attrArn],
@@ -652,7 +652,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
 
     const frontendUrl = `https://${frontendDomainName}`;
 
-    new s3deploy.BucketDeployment(this, FRONTEND_DEPLOYMENT_ID, {
+    const frontendDeployment = new s3deploy.BucketDeployment(this, FRONTEND_DEPLOYMENT_ID, {
       destinationBucket: frontendBucket,
       sources: [
         s3deploy.Source.asset(FRONTEND_DEPLOYMENT_SOURCE),
@@ -661,6 +661,7 @@ export class MathPracsWebAppStack extends cdk.Stack {
       distribution: props.webAppEnabled ? frontendDistribution : undefined,
       distributionPaths: props.webAppEnabled ? ['/*'] : undefined,
     });
+    frontendPlanSubscription.node.addDependency(frontendDeployment);
 
     const loginAttemptsTable = new dynamodb.Table(this, LOGIN_ATTEMPTS_TABLE_ID, {
       tableName: LOGIN_ATTEMPTS_TABLE_NAME,
@@ -1189,10 +1190,11 @@ export class MathPracsWebAppStack extends cdk.Stack {
       });
       apiWebAcl.node.addDependency(frontendDistribution);
 
-      new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
+      const apiWebAclAssociation = new wafv2.CfnWebACLAssociation(this, WEB_APP_API_WEB_ACL_ASSOCIATION_ID, {
         resourceArn: api.deploymentStage.stageArn,
         webAclArn: apiWebAcl.attrArn,
       });
+      frontendPlanSubscription.addDependency(apiWebAclAssociation);
     }
 
     const alarmTopic = new sns.Topic(this, ALARM_SNS_TOPIC_ID, {

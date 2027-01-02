@@ -325,6 +325,14 @@ test('keeps every other resource when the web app is disabled', () => {
   expect(addedLogicalIds).toEqual([]);
 });
 
+test('joins the Free plan only after the site files and the API firewall are in place, so their failure cannot roll back a site already on the plan', () => {
+  const [subscription] = Object.values(template.findResources('AWS::PricingPlanManager::Subscription')) as any[];
+  const [associationId] = Object.keys(template.findResources('AWS::WAFv2::WebACLAssociation'));
+  const [deploymentId] = Object.keys(template.findResources('Custom::CDKBucketDeployment'));
+
+  expect(subscription.DependsOn).toEqual(expect.arrayContaining([associationId, deploymentId]));
+});
+
 test('issues ID tokens that last 5 minutes', () => {
   template.hasResourceProperties('AWS::Cognito::UserPoolClient', {
     IdTokenValidity: 5,
