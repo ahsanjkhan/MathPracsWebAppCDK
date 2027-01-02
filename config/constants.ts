@@ -366,23 +366,19 @@ export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_DESCRIPTION = 'Web App: the canc
 export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_PERIOD = cdk.Duration.minutes(1);
 export const ALARM_CANCEL_SESSION_LAMBDA_ERRORS_THRESHOLD = 1;
 
-export const ALARM_FAILURE_NAME_PREFIX = 'mathpracs-web-app';
-export const ALARM_FAILURE_PERIOD = cdk.Duration.minutes(1);
-export const ALARM_FAILURE_THRESHOLD = 1;
-export const ALARM_FAILURE_CONFIG: { metricName: string; reasons: string[]; namePrefix: string }[] = [
-  { metricName: 'APIFailure', reasons: ['TurnstileSiteverifyFailed', 'TwilioVerificationCheckFailed', 'TwilioVerificationSendFailed', 'TwilioVerifyRateLimitSetupFailed', 'TwilioVerifyServiceCreateFailed', 'TwilioVerifyServiceDeleteFailed', 'TwilioVerifyServiceUpdateFailed'], namePrefix: 'api-failure' },
-  { metricName: 'CognitoFailure', reasons: ['AuthChallengeTriggerFailed', 'CreateUserFailed'], namePrefix: 'cognito-failure' },
-  { metricName: 'LoginAttemptsDDB', reasons: ['GetLoginAttemptsException', 'RecordCodeSentException', 'ReserveLoginAttemptException', 'ResetLoginAttemptsException'], namePrefix: 'login-attempts-ddb' },
-  { metricName: 'StudentInfoDDB', reasons: ['MetadataScanException', 'GetStudentException', 'GetLateCancellationsException'], namePrefix: 'student-info-ddb' },
-  { metricName: 'SessionsDDB', reasons: ['QueryException'], namePrefix: 'sessions-ddb' },
-  { metricName: 'TutorInfoDDB', reasons: ['GetTutorException', 'GetTutorMetadataException', 'NoCalendarId', 'NoDiscordChannel', 'NoDiscordUserId', 'UnknownTimezone'], namePrefix: 'tutor-info-ddb' },
-  { metricName: 'SessionCancellationsDDB', reasons: ['GetCancellationException', 'LockException', 'QueryException', 'UnlockException'], namePrefix: 'session-cancellations-ddb' },
-  { metricName: 'GoogleCalendar', reasons: ['CancelEventException'], namePrefix: 'google-calendar' },
-  { metricName: 'TutorDiscord', reasons: ['PostException'], namePrefix: 'tutor-discord' },
-  { metricName: 'ParentText', reasons: ['SendException'], namePrefix: 'parent-text' },
-  { metricName: 'TransactionsDDB', reasons: ['QueryTransactionsException'], namePrefix: 'transactions-ddb' },
-  { metricName: 'PaymentDocSSM', reasons: ['GetParameterException'], namePrefix: 'payment-doc-ssm' },
-  { metricName: 'UnknownFailures', reasons: ['UnhandledException'], namePrefix: 'unknown-failures' },
+export const METRIC_FAILURES = 'Failures';
+export const ALARM_FAILURES_DESCRIPTION = 'Web App: this Lambda reported a failure, see its logs';
+export const ALARM_FAILURES_PERIOD = cdk.Duration.minutes(1);
+export const ALARM_FAILURES_THRESHOLD = 1;
+export const ALARM_FAILURES_LAMBDA_NAMES = [
+  VERIFY_SERVICE_SETUP_LAMBDA_NAME,
+  AUTH_CHALLENGE_LAMBDA_NAME,
+  SEND_LOGIN_CODE_LAMBDA_NAME,
+  VERIFY_LOGIN_CODE_LAMBDA_NAME,
+  REFRESH_LOGIN_LAMBDA_NAME,
+  LOGOUT_LAMBDA_NAME,
+  STUDENTS_API_LAMBDA_NAME,
+  CANCEL_SESSION_LAMBDA_NAME,
 ];
 
 export const WARMUP_EVENT_KEY = 'warmup';

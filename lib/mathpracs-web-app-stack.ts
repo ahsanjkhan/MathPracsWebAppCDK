@@ -250,10 +250,11 @@ import {
   ALARM_TURNSTILE_REJECTED_SPIKE_DESCRIPTION,
   ALARM_TURNSTILE_REJECTED_SPIKE_PERIOD,
   ALARM_TURNSTILE_REJECTED_SPIKE_THRESHOLD,
-  ALARM_FAILURE_NAME_PREFIX,
-  ALARM_FAILURE_PERIOD,
-  ALARM_FAILURE_THRESHOLD,
-  ALARM_FAILURE_CONFIG,
+  METRIC_FAILURES,
+  ALARM_FAILURES_DESCRIPTION,
+  ALARM_FAILURES_PERIOD,
+  ALARM_FAILURES_THRESHOLD,
+  ALARM_FAILURES_LAMBDA_NAMES,
   WARMUP_EVENT_KEY,
   LAMBDA_LOG_RETENTION,
   STUDENTS_API_LAMBDA_NAME,
@@ -1281,25 +1282,23 @@ export class MathPracsWebAppStack extends cdk.Stack {
     });
     cancelSessionLambdaErrorsAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
 
-    for (const config of ALARM_FAILURE_CONFIG) {
-      for (const reason of config.reasons) {
-        const failureAlarm = new cloudwatch.Alarm(this, `${config.metricName}-${reason}-Alarm`, {
-          alarmName: `${ALARM_FAILURE_NAME_PREFIX}-${config.namePrefix}-${reason}`,
-          alarmDescription: `Web App: ${config.metricName} - ${reason}`,
-          metric: new cloudwatch.Metric({
-            namespace: METRICS_NAMESPACE,
-            metricName: config.metricName,
-            dimensionsMap: { Reason: reason },
-            statistic: 'Sum',
-            period: ALARM_FAILURE_PERIOD,
-          }),
-          threshold: ALARM_FAILURE_THRESHOLD,
-          evaluationPeriods: 1,
-          comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-        });
-        failureAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
-      }
+    for (const lambdaName of ALARM_FAILURES_LAMBDA_NAMES) {
+      const failuresAlarm = new cloudwatch.Alarm(this, `${lambdaName}-FailuresAlarm`, {
+        alarmName: lambdaName,
+        alarmDescription: ALARM_FAILURES_DESCRIPTION,
+        metric: new cloudwatch.Metric({
+          namespace: METRICS_NAMESPACE,
+          metricName: METRIC_FAILURES,
+          dimensionsMap: { FunctionName: lambdaName },
+          statistic: 'Sum',
+          period: ALARM_FAILURES_PERIOD,
+        }),
+        threshold: ALARM_FAILURES_THRESHOLD,
+        evaluationPeriods: 1,
+        comparisonOperator: cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      });
+      failuresAlarm.addAlarmAction(new cloudwatch_actions.SnsAction(alarmTopic));
     }
 
     new cdk.CfnOutput(this, CFN_OUTPUT_FRONTEND_URL_ID, {

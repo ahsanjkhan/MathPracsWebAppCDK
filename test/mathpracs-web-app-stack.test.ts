@@ -115,30 +115,41 @@ test('has no CORS settings, since the browser only calls the API on its own site
   expect(Object.keys(methods)).toEqual([]);
 });
 
-function findEmittedMetrics(): string[] {
-  const metrics = new Set<string>();
+function findEmittedMetricsByLambda(): Record<string, Set<string>> {
+  const metricsByLambda: Record<string, Set<string>> = {};
   for (const lambdaDir of fs.readdirSync(WEB_APP_BACKEND_DIR)) {
     const handlerFile = path.join(WEB_APP_BACKEND_DIR, lambdaDir, 'handler', 'lambda_function.py');
     if (!fs.existsSync(handlerFile)) {
       continue;
     }
-    for (const match of fs.readFileSync(handlerFile, 'utf8').matchAll(EMIT_METRIC_CALL)) {
-      metrics.add(`${match[1]}/${match[2]}`);
+    const metrics = [...fs.readFileSync(handlerFile, 'utf8').matchAll(EMIT_METRIC_CALL)].map((match) => `${match[1]}/${match[2]}`);
+    if (metrics.length > 0) {
+      metricsByLambda[`mathpracs-web-app-${lambdaDir.replace(/_/g, '-')}`] = new Set(metrics);
     }
   }
-  return [...metrics].sort();
+  return metricsByLambda;
 }
 
-test('has an alarm for every metric the web app Lambdas emit', () => {
-  const emittedMetrics = findEmittedMetrics();
-  expect(emittedMetrics.length).toBeGreaterThan(0);
+test('has one alarm per Lambda that reports failures, named after it', () => {
+  const lambdaNames = Object.keys(findEmittedMetricsByLambda()).sort();
+  expect(lambdaNames.length).toBeGreaterThan(0);
 
-  const alarmedMetrics = new Set(Object.values(template.findResources('AWS::CloudWatch::Alarm', { Properties: { Namespace: 'MathPracs/WebApp' } })).map((alarm: any) => {
-    const reason = alarm.Properties.Dimensions.find((dimension: any) => dimension.Name === 'Reason').Value;
-    return `${alarm.Properties.MetricName}/${reason}`;
-  }));
+  const failureAlarms = Object.values(template.findResources('AWS::CloudWatch::Alarm', { Properties: { Namespace: 'MathPracs/WebApp', MetricName: 'Failures' } }));
+  expect(failureAlarms.map((alarm: any) => alarm.Properties.AlarmName).sort()).toEqual(lambdaNames);
+  failureAlarms.forEach((alarm: any) => {
+    expect(alarm.Properties.Dimensions).toEqual([{ Name: 'FunctionName', Value: alarm.Properties.AlarmName }]);
+    expect(alarm.Properties.Threshold).toBe(1);
+    expect(alarm.Properties.AlarmActions).toHaveLength(1);
+    findFunctionLogicalId(alarm.Properties.AlarmName);
+  });
+});
 
-  expect(emittedMetrics.filter((metric) => !alarmedMetrics.has(metric))).toEqual([]);
+test('has an alarm for every login security metric, since those do not count as failures', () => {
+  const securityMetrics = new Set(Object.values(findEmittedMetricsByLambda()).flatMap((metrics) => [...metrics]).filter((metric) => metric.startsWith('LoginSecurity/')));
+  expect(securityMetrics.size).toBeGreaterThan(0);
+
+  const alarmedMetrics = Object.values(template.findResources('AWS::CloudWatch::Alarm', { Properties: { MetricName: 'LoginSecurity' } })).map((alarm: any) => `LoginSecurity/${alarm.Properties.Dimensions[0].Value}`);
+  expect(alarmedMetrics.sort()).toEqual([...securityMetrics].sort());
 });
 
 test('alarms on a spike of failed Turnstile checks rather than every one', () => {
